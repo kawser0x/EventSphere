@@ -9,17 +9,20 @@ const fieldStyles = "mt-1.5 w-full rounded-xl border border-line bg-cream px-3.5
 
 export function AuthForm({
   mode,
-  googleEnabled = false,
+  googleEnabled,
   googleFailed = false,
 }: {
   mode: "login" | "register";
-  googleEnabled?: boolean;
+  googleEnabled: boolean;
   googleFailed?: boolean;
 }) {
   const registering = mode === "register";
   const router = useRouter();
   const [error, setError] = useState(googleFailed ? "Google sign-in couldn’t be completed. Please try again." : "");
   const [pending, setPending] = useState(false);
+  const googleHelp = !googleEnabled
+    ? "Google sign-in is unavailable right now."
+    : registering ? "Google creates a customer account. To register as an organizer, use email." : undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +58,8 @@ export function AuthForm({
   }
 
   async function signInWithGoogle() {
+    if (!googleEnabled || pending) return;
+
     setError("");
     setPending(true);
 
@@ -62,7 +67,7 @@ export function AuthForm({
       const result = await authClient.signIn.social({
         provider: "google",
         callbackURL: "/dashboard",
-        errorCallbackURL: "/login?google=failed",
+        errorCallbackURL: registering ? "/register?google=failed" : "/login?google=failed",
       });
 
       if (result.error) throw new Error(result.error.message);
@@ -78,7 +83,27 @@ export function AuthForm({
         {registering ? "Create an account" : "Sign in"}
       </h1>
 
-      <form method="post" onSubmit={submit} className="mt-7 space-y-4">
+      <div className="mt-6">
+        {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <button
+          type="button"
+          disabled={!googleEnabled || pending}
+          onClick={signInWithGoogle}
+          aria-describedby={googleHelp ? "google-sign-in-help" : undefined}
+          className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-forest outline-offset-4 enabled:cursor-pointer enabled:hover:border-forest/50 focus-visible:outline-2 disabled:bg-cream-shade disabled:text-moss"
+        >
+          Sign in with Google
+        </button>
+        {googleHelp && <p id="google-sign-in-help" className="mt-2 text-sm text-moss">{googleHelp}</p>}
+      </div>
+
+      <div className="my-5 flex items-center gap-3 text-sm text-moss">
+        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+        <span>or use email</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+      </div>
+
+      <form method="post" onSubmit={submit} className="space-y-4">
         {registering && (
           <>
             <label className="block text-sm font-semibold">
@@ -112,7 +137,6 @@ export function AuthForm({
           />
         </label>
         {registering && <p id="password-hint" className="text-sm text-moss">Use at least 12 characters.</p>}
-        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         <button
           type="submit"
           disabled={pending}
@@ -121,17 +145,6 @@ export function AuthForm({
           {pending ? "Please wait…" : registering ? "Create account" : "Sign in"}
         </button>
       </form>
-
-      {googleEnabled && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={signInWithGoogle}
-          className="mt-3 w-full cursor-pointer rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-forest outline-offset-4 hover:border-forest/50 focus-visible:outline-2 disabled:cursor-wait disabled:opacity-70"
-        >
-          Continue with Google
-        </button>
-      )}
 
       <p className="mt-6 border-t border-line pt-5 text-sm text-moss">
         {registering ? "Already have an account? " : "New to EventSphere? "}

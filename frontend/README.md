@@ -12,7 +12,7 @@ Copy `.env.example` to `.env` and set `DB_*` to the same database used by the PH
 
 Email sign-up supports customer and organizer accounts. Create the first administrator with `npm run auth:admin -- --email admin@example.com --name "EventSphere Admin"` and enter the password at the CLI prompt.
 
-To enable Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment. Add `http://localhost:3000/api/auth/callback/google` as the local authorized redirect URI in the Google OAuth client, and add the equivalent HTTPS callback for each deployed frontend. Google sign-up creates a customer account. Organizers use the email registration form. Use the sign-in method associated with the account.
+The Register and Sign in pages both offer Google sign-in. To enable it, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment. Add `http://localhost:3000/api/auth/callback/google` as the local authorized redirect URI in the Google OAuth client, and add the equivalent HTTPS callback for each deployed frontend. Google sign-up creates a customer account. Organizers use the email registration form. Use the sign-in method associated with the account.
 
 First, run the development server:
 
