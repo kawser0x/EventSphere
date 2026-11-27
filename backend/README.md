@@ -4,13 +4,27 @@ EventSphere serves the Bangladesh market. Prices are in BDT and event times are 
 
 ## Run locally
 
-Use PHP 8.2 or newer and Composer 2. From the backend directory, copy `.env.example` to `.env`, then run the following.
+Use 64-bit PHP 8.2 or newer with the `pdo_mysql` extension, Composer 2, and MySQL 8. Create an empty UTF-8 (`utf8mb4`) database and a database user with access to it. From the backend directory, copy `.env.example` to `.env` and set the `DB_*` variables.
 
 ```sh
 composer install
+composer migrate
+composer seed
 composer serve
 ```
 
-Open [the API health endpoint](http://127.0.0.1:8080/api/v1/health) to confirm that the server responds. Production web servers should use `public/` as the document root.
+The seed command is for local development. It adds six sample listings across Dhaka, Chattogram, Rajshahi, and Sylhet. Production web servers should use `public/` as the document root.
 
 Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, including their scheme and port where applicable.
+
+## Public endpoints
+
+| Endpoint | Response |
+|---|---|
+| `GET /api/v1/health` | API status and Bangladesh market settings. |
+| `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
+| `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
+
+Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
+
+Event prices are decimal strings in BDT. The database stores event times in UTC, and the API returns ISO 8601 timestamps with the Dhaka offset. A list response includes `data` and `meta` with `page`, `per_page`, `total`, and `total_pages`.

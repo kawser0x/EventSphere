@@ -11,7 +11,7 @@ return static function (array $settings): App {
     $app = AppFactory::create();
 
     $routes = require __DIR__ . '/routes.php';
-    $routes($app);
+    $routes($app, $settings);
     $app->addRoutingMiddleware();
 
     $errorHandler = $app->addErrorMiddleware(false, true, false)->getDefaultErrorHandler();

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EventSphere\Repositories;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use EventSphere\Market;
+use PDO;
+
+final class EventRepository
+{
+    private const FIELDS = 'e.id, e.slug, e.title, e.description, e.category, e.type, e.event_date,
+        e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, o.business_name AS organizer_name';
+
+    private const PUBLIC_CATALOG = " FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id
+        WHERE e.status = 'approved' AND o.verification_status = 'approved'";
+
+    public function __construct(private readonly PDO $connection)
+    {
+    }
+
+    public function paginate(array $filters, int $page, int $perPage): array
+    {
+        $where = self::PUBLIC_CATALOG;
+        $params = [];
+
+        if (isset($filters['q'])) {
+            $terms = preg_split('/\s+/u', $filters['q'], -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($terms as $index => $term) {
+                $key = 'term' . $index;
+                $where .= " AND CONCAT_WS(' ', e.title, e.description, e.venue, e.district, e.location, o.business_name)
+                    LIKE :$key ESCAPE '!'";
+                $params[$key] = $this->contains($term);
+            }
+        }
+
+        if (isset($filters['category'])) {
+            $where .= ' AND e.category = :category';
+            $params['category'] = $filters['category'];
+        }
+
+        if (isset($filters['location'])) {
+            $where .= " AND (e.district LIKE :district ESCAPE '!' OR e.location LIKE :location ESCAPE '!')";
+            $params['district'] = $this->contains($filters['location']);
+            $params['location'] = $params['district'];
+        }
+
+        if (isset($filters['max_price'])) {
+            $where .= ' AND e.price <= :max_price';
+            $params['max_price'] = $filters['max_price'];
+        }
+
+        $count = $this->connection->prepare('SELECT COUNT(*)' . $where);
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $offset = ($page - 1) * $perPage;
+        $data = [];
+
+        if ($offset < $total) {
+            $results = $this->connection->prepare(
+                'SELECT ' . self::FIELDS . $where . ' ORDER BY e.event_date, e.id LIMIT :limit OFFSET :offset',
+            );
+            foreach ($params as $key => $value) {
+                $results->bindValue($key, $value);
+            }
+            $results->bindValue('limit', $perPage, PDO::PARAM_INT);
+            $results->bindValue('offset', $offset, PDO::PARAM_INT);
+            $results->execute();
+            $data = array_map($this->eventData(...), $results->fetchAll());
+        }
+
+        return ['data' => $data, 'meta' => [
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => (int) ceil($total / $perPage),
+        ]];
+    }
+
+    public function find(string $id): ?array
+    {
+        $field = ctype_digit($id) ? 'e.id' : 'e.slug';
+        $result = $this->connection->prepare('SELECT ' . self::FIELDS . self::PUBLIC_CATALOG . " AND $field = :id");
+        $result->execute(['id' => $id]);
+        $row = $result->fetch();
+
+        return $row === false ? null : $this->eventData($row);
+    }
+
+    private function contains(string $value): string
+    {
+        return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+    }
+
+    private function eventData(array $row): array
+    {
+        $row['id'] = (string) $row['id'];
+        $row['capacity'] = (int) $row['capacity'];
+        $row['is_featured'] = (bool) $row['is_featured'];
+        $row['event_date'] = (new DateTimeImmutable($row['event_date'], new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone(Market::TIME_ZONE))
+            ->format(DATE_ATOM);
+        $row['country_code'] = Market::COUNTRY_CODE;
+        $row['currency'] = Market::CURRENCY;
+        $row['time_zone'] = Market::TIME_ZONE;
+
+        return $row;
+    }
+}

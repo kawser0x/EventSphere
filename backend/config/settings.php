@@ -17,4 +17,11 @@ return [
         'trim',
         explode(',', $env('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000')),
     ))),
+    'database' => [
+        'host' => $env('DB_HOST', '127.0.0.1'),
+        'port' => $env('DB_PORT', '3306'),
+        'name' => $env('DB_NAME', 'eventsphere'),
+        'user' => $env('DB_USER', 'eventsphere'),
+        'pass' => $env('DB_PASS', ''),
+    ],
 ];
