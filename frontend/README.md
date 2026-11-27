@@ -2,6 +2,10 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+Install dependencies with `npm ci` and start the [EventSphere PHP API](../backend/README.md) with its database migrated and seeded. Home, Explore, and Event Details read from that API.
+
+The default API URL is `http://127.0.0.1:8080/api/v1`. To use another origin, copy `.env.example` to `.env.local` and set `EVENTSPHERE_API_URL` to the API base URL, including `/api/v1`. Set the same variable in the deployment environment for a hosted API. Next.js reads it on the server.
+
 First, run the development server:
 
 ```bash
@@ -16,7 +20,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You can start editing the page by modifying `src/app/page.tsx`. The page auto-updates as you edit the file.
 
 ## Learn More
 

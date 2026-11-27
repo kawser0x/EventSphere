@@ -1,0 +1,73 @@
+import "server-only";
+
+import { cache } from "react";
+import type { CatalogEvent, EventCategory } from "./catalog";
+
+type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity"> & {
+  event_date: string;
+  organizer_name: string;
+};
+
+type Pagination = { page: number; per_page: number; total: number; total_pages: number };
+
+export type EventFilters = {
+  query?: string;
+  category?: EventCategory["id"];
+  location?: string;
+  maxPrice?: string;
+  page?: number;
+  perPage?: number;
+  featured?: boolean;
+};
+
+const artwork: Record<EventCategory["id"], Pick<CatalogEvent, "image" | "imageAlt">> = {
+  birthday: { image: "/images/events/little-lanterns.webp", imageAlt: "An illustrated birthday setup with a cake and pastel balloons" },
+  wedding: { image: "/images/events/garden-wedding.webp", imageAlt: "A garden wedding aisle leading to a floral arch" },
+  concert: { image: "/images/events/open-air.webp", imageAlt: "An outdoor concert crowd beneath violet and amber lights" },
+  corporate: { image: "/images/events/design-forum.webp", imageAlt: "A conference speaker presenting to an audience" },
+  cultural: { image: "/images/events/heritage-walk.webp", imageAlt: "A group walking past historic buildings in Bangladesh" },
+  others: { image: "/images/events/coffee-clay.webp", imageAlt: "Hands shaping clay beside handmade ceramics" },
+};
+
+function toCatalogEvent({ event_date, organizer_name, ...event }: ApiEvent): CatalogEvent {
+  return { ...event, date: event_date, organizer: organizer_name, ...artwork[event.category] };
+}
+
+function request(path: string, params?: URLSearchParams) {
+  const base = (process.env.EVENTSPHERE_API_URL || "http://127.0.0.1:8080/api/v1").replace(/\/+$/, "");
+  const url = new URL(`${base}/${path}`);
+
+  if (params) url.search = params.toString();
+
+  return fetch(url, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(5000),
+  });
+}
+
+export async function listEvents(filters: EventFilters = {}) {
+  const params = new URLSearchParams();
+  if (filters.query) params.set("q", filters.query);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.location) params.set("location", filters.location);
+  if (filters.maxPrice) params.set("max_price", filters.maxPrice);
+  if (filters.page) params.set("page", String(filters.page));
+  if (filters.perPage) params.set("per_page", String(filters.perPage));
+  if (filters.featured) params.set("featured", "1");
+
+  const response = await request("events", params);
+  if (!response.ok) throw new Error(`Event list returned HTTP ${response.status}`);
+
+  const payload: { data: ApiEvent[]; meta: Pagination } = await response.json();
+  return { events: payload.data.map(toCatalogEvent), pagination: payload.meta };
+}
+
+export const getEvent = cache(async (id: string) => {
+  const response = await request(`events/${encodeURIComponent(id)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Event details returned HTTP ${response.status}`);
+
+  const payload: { data: ApiEvent } = await response.json();
+  return toCatalogEvent(payload.data);
+});

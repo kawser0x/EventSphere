@@ -2,29 +2,34 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getEvent } from "@/features/events/api";
 import {
   categoryName,
-  events,
-  findEvent,
   formatEventDate,
   formatEventPrice,
   formatEventTime,
 } from "@/features/events/catalog";
-
-export function generateStaticParams() {
-  return events.map(({ id }) => ({ id }));
-}
+import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
 
 export async function generateMetadata({ params }: PageProps<"/events/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const event = findEvent(id);
+  const event = await getEvent(id).catch(() => undefined);
 
   return event ? { title: `${event.title} | EventSphere`, description: event.description } : {};
 }
 
 export default async function EventPage({ params }: PageProps<"/events/[id]">) {
   const { id } = await params;
-  const event = findEvent(id);
+  const event = await getEvent(id).catch(() => undefined);
+
+  if (event === undefined) {
+    return (
+      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
+        <h1 className="mb-5 text-3xl font-semibold tracking-tight">Event details</h1>
+        <CatalogUnavailable message="This event’s details are temporarily unavailable." />
+      </div>
+    );
+  }
 
   if (!event) notFound();
 
@@ -98,7 +103,6 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               </dd>
             </div>
           </dl>
-          <p className="mt-6 border-t border-line pt-4 text-xs text-moss">Sample listing</p>
         </aside>
       </div>
     </div>

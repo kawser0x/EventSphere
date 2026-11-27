@@ -1,11 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
-import { events, eventCategories } from "@/features/events/catalog";
+import { Suspense } from "react";
+import { listEvents } from "@/features/events/api";
+import { eventCategories } from "@/features/events/catalog";
+import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
 import { EventCard } from "@/features/events/event-card";
+import { EventGridLoading } from "@/features/events/event-grid-loading";
+
+async function FeaturedEvents() {
+  const featured = await listEvents({ featured: true, perPage: 3 }).catch(() => null);
+
+  if (!featured) return <CatalogUnavailable message="Featured events are temporarily unavailable." />;
+  if (featured.events.length === 0) return <p className="text-moss">There are no featured events right now.</p>;
+
+  return (
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {featured.events.map((event) => <EventCard key={event.id} event={event} />)}
+    </div>
+  );
+}
 
 export default function Home() {
-  const featured = events.filter((event) => event.featured);
-
   return (
     <div className="mx-auto max-w-7xl space-y-14 px-5 pb-16 pt-6 sm:px-8 lg:space-y-18 lg:px-12 lg:pb-20 lg:pt-8">
       <section className="relative isolate flex min-h-[28rem] items-center overflow-hidden rounded-[2rem] bg-deep-forest text-cream lg:min-h-[31rem]">
@@ -24,7 +39,7 @@ export default function Home() {
             Find your next <span className="text-citrus">great event.</span>
           </h1>
           <p className="mt-6 max-w-sm text-base leading-relaxed text-cream/90 sm:text-lg">
-            Discover concerts, celebrations, and event services across Dhaka.
+            Discover concerts, celebrations, and event services across Bangladesh.
           </p>
           <Link
             href="/explore"
@@ -71,8 +86,10 @@ export default function Home() {
             View all events <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((event) => <EventCard key={event.id} event={event} />)}
+        <div className="mt-5">
+          <Suspense fallback={<EventGridLoading />}>
+            <FeaturedEvents />
+          </Suspense>
         </div>
       </section>
     </div>

@@ -6,7 +6,7 @@ export function EventCard({ event }: { event: CatalogEvent }) {
   return (
     <article className="h-full">
       <Link
-        href={`/events/${event.id}`}
+        href={`/events/${event.slug}`}
         className="group flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-line bg-white outline-offset-4 transition-shadow hover:shadow-[0_12px_32px_-16px_rgba(23,57,44,0.32)] focus-visible:outline-2 focus-visible:outline-forest"
       >
         <div className="relative aspect-[16/10] overflow-hidden bg-cream-shade">
