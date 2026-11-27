@@ -1,0 +1,50 @@
+import Image from "next/image";
+import Link from "next/link";
+import { categoryName, formatEventDate, formatEventPrice, type CatalogEvent } from "./catalog";
+
+export function EventCard({ event }: { event: CatalogEvent }) {
+  return (
+    <article className="h-full">
+      <Link
+        href={`/events/${event.id}`}
+        className="group flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-line bg-white outline-offset-4 transition-shadow hover:shadow-[0_12px_32px_-16px_rgba(23,57,44,0.32)] focus-visible:outline-2 focus-visible:outline-forest"
+      >
+        <div className="relative aspect-[16/10] overflow-hidden bg-cream-shade">
+          <Image
+            src={event.image}
+            alt=""
+            fill
+            sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 390px"
+            className="object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105"
+          />
+          <span className="absolute left-4 top-4 rounded-full bg-cream px-3 py-1.5 text-xs font-semibold text-forest">
+            {categoryName(event.category)}
+          </span>
+        </div>
+        <div className="flex grow flex-col px-5 pb-5 pt-4 sm:px-6">
+          <p className="text-xs font-semibold text-moss">
+            <time dateTime={event.date}>{formatEventDate(event.date)}</time>
+            <span aria-hidden="true" className="mx-2">·</span>
+            {event.type === "ticketed" ? "Ticketed event" : "Service package"}
+          </p>
+          <h3 className="mt-2 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">{event.title}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-moss">{event.venue} · {event.location}</p>
+          <div className="mt-auto flex items-center justify-between gap-4 pt-5">
+            <p className="text-lg font-semibold tracking-tight">
+              {formatEventPrice(event.price)}
+              <span className="ml-1.5 text-xs font-medium tracking-normal text-moss">
+                {event.type === "ticketed" ? "/ ticket" : "/ package"}
+              </span>
+            </p>
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream-shade text-base transition-colors group-hover:bg-citrus"
+            >
+              →
+            </span>
+          </div>
+        </div>
+      </Link>
+    </article>
+  );
+}

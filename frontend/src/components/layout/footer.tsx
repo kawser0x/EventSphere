@@ -1,6 +1,6 @@
+import Link from "next/link";
+import { eventCategories } from "@/features/events/catalog";
 import { Brand } from "./brand";
-
-const categories = ["Birthday", "Wedding", "Concert", "Corporate", "Cultural", "Others"];
 
 const sectionStyles = "scroll-mt-24 rounded-sm target:outline-1 target:outline-offset-8 target:outline-citrus";
 const headingStyles = "mb-4 text-sm font-semibold text-cream";
@@ -34,7 +34,16 @@ export function Footer() {
           <section id="event-categories" tabIndex={-1} className={sectionStyles}>
             <h2 className={headingStyles}>Event categories</h2>
             <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              {categories.map((category) => <li key={category}>{category}</li>)}
+              {eventCategories.map(({ id, name }) => (
+                <li key={id}>
+                  <Link
+                    href={`/explore?category=${id}`}
+                    className="rounded-sm underline-offset-4 hover:text-citrus hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-citrus"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </section>
         </div>

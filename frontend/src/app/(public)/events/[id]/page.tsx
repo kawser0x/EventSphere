@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  categoryName,
+  events,
+  findEvent,
+  formatEventDate,
+  formatEventPrice,
+  formatEventTime,
+} from "@/features/events/catalog";
+
+export function generateStaticParams() {
+  return events.map(({ id }) => ({ id }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/events/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const event = findEvent(id);
+
+  return event ? { title: `${event.title} | EventSphere`, description: event.description } : {};
+}
+
+export default async function EventPage({ params }: PageProps<"/events/[id]">) {
+  const { id } = await params;
+  const event = findEvent(id);
+
+  if (!event) notFound();
+
+  const ticketed = event.type === "ticketed";
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 pb-16 pt-7 sm:px-8 sm:pt-9 lg:px-12">
+      <Link href="/explore" className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">
+        <span aria-hidden="true">←</span> Back to Explore
+      </Link>
+
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:gap-10">
+        <article>
+          <div className="relative aspect-[16/9] overflow-hidden rounded-[1.65rem] bg-cream-shade">
+            <Image
+              src={event.image}
+              alt={event.imageAlt}
+              fill
+              sizes="(max-width: 1023px) 100vw, 725px"
+              preload
+              className="object-cover"
+            />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-semibold">
+            <span className="rounded-full bg-citrus px-3 py-1.5">{categoryName(event.category)}</span>
+            <span className="rounded-full border border-line bg-white px-3 py-1.5 text-moss">
+              {ticketed ? "Ticketed event" : "Service package"}
+            </span>
+          </div>
+          <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.05em] sm:text-5xl">
+            {event.title}
+          </h1>
+          <p className="mt-2 text-sm font-medium text-moss">Organized by {event.organizer}</p>
+
+          <section aria-labelledby="about-title" className="mt-8 border-t border-line pt-6">
+            <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About the event</h2>
+            <p className="mt-3 max-w-[65ch] leading-relaxed text-moss">{event.description}</p>
+          </section>
+        </article>
+
+        <aside aria-labelledby="details-title" className="rounded-[1.65rem] border border-line bg-white p-6 sm:p-7 lg:sticky lg:top-28">
+          <h2 id="details-title" className="text-xl font-semibold tracking-tight">Event details</h2>
+          <dl className="mt-5 divide-y divide-line">
+            <div className="pb-4">
+              <dt className="text-sm font-medium text-moss">Price</dt>
+              <dd className="mt-1 text-3xl font-semibold tracking-tight">
+                {formatEventPrice(event.price)}
+                <span className="ml-2 text-sm font-medium tracking-normal text-moss">
+                  {ticketed ? "per ticket" : "per package"}
+                </span>
+              </dd>
+            </div>
+            <div className="py-4">
+              <dt className="text-sm font-medium text-moss">Date and time</dt>
+              <dd className="mt-1 font-semibold">
+                <time dateTime={event.date}>{formatEventDate(event.date)} · {formatEventTime(event.date)}</time>
+                <span className="block text-sm font-normal text-moss">Dhaka time</span>
+              </dd>
+            </div>
+            <div className="py-4">
+              <dt className="text-sm font-medium text-moss">Venue</dt>
+              <dd className="mt-1 font-semibold">
+                {event.venue}
+                <span className="block text-sm font-normal text-moss">{event.location}</span>
+              </dd>
+            </div>
+            <div className="pt-4">
+              <dt className="text-sm font-medium text-moss">{ticketed ? "Capacity" : "Guest capacity"}</dt>
+              <dd className="mt-1 font-semibold">
+                {ticketed ? `${event.capacity} seats` : `Up to ${event.capacity} guests`}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-6 border-t border-line pt-4 text-xs text-moss">Sample listing</p>
+        </aside>
+      </div>
+    </div>
+  );
+}

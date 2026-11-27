@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { Brand } from "./brand";
+
+const pageLinks = [
+  { href: "/", label: "Home" },
+  { href: "/explore", label: "Explore" },
+];
 
 const sectionLinks = [
   { href: "#how-it-works", label: "How it works" },
@@ -10,12 +16,13 @@ const sectionLinks = [
 ];
 
 const linkStyles =
-  "rounded-md text-sm font-medium text-moss outline-offset-4 hover:text-forest focus-visible:outline-2 focus-visible:outline-forest";
+  "rounded-md text-sm font-medium text-moss outline-offset-4 hover:text-forest focus-visible:outline-2 focus-visible:outline-forest aria-[current=page]:text-forest aria-[current=page]:underline aria-[current=page]:underline-offset-8";
 
 const categoryLinkStyles =
   "w-fit items-center gap-2.5 rounded-full bg-citrus px-4 py-2.5 text-sm font-semibold text-forest outline-offset-4 transition-colors hover:bg-citrus-hover focus-visible:outline-2 focus-visible:outline-forest";
 
 export function Navbar() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -36,12 +43,14 @@ export function Navbar() {
           <Brand />
 
           <nav aria-label="Main navigation" className="hidden md:block">
-            <ul className="flex items-center gap-6 lg:gap-9">
-              <li>
-                <Link href="/" className={linkStyles}>
-                  Home
-                </Link>
-              </li>
+            <ul className="flex items-center gap-5 lg:gap-8">
+              {pageLinks.map(({ href, label }) => (
+                <li key={href}>
+                  <Link href={href} aria-current={pathname === href ? "page" : undefined} className={linkStyles}>
+                    {label}
+                  </Link>
+                </li>
+              ))}
               {sectionLinks.map(({ href, label }) => (
                 <li key={href}>
                   <a href={href} className={linkStyles}>
@@ -52,12 +61,12 @@ export function Navbar() {
             </ul>
           </nav>
 
-          <a
-            href="#event-categories"
+          <Link
+            href="/#categories"
             className={`${categoryLinkStyles} hidden justify-self-end md:inline-flex`}
           >
             Event categories <span aria-hidden="true">↓</span>
-          </a>
+          </Link>
 
           <button
             ref={menuButton}
@@ -82,11 +91,18 @@ export function Navbar() {
           className="border-t border-line pb-5 pt-2 md:hidden"
         >
           <ul className="grid gap-1">
-            <li>
-              <Link href="/" onClick={closeMenu} className={`${linkStyles} block px-2 py-3`}>
-                Home
-              </Link>
-            </li>
+            {pageLinks.map(({ href, label }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={pathname === href ? "page" : undefined}
+                  onClick={closeMenu}
+                  className={`${linkStyles} block px-2 py-3`}
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
             {sectionLinks.map(({ href, label }) => (
               <li key={href}>
                 <a href={href} onClick={closeMenu} className={`${linkStyles} block px-2 py-3`}>
@@ -95,13 +111,13 @@ export function Navbar() {
               </li>
             ))}
           </ul>
-          <a
-            href="#event-categories"
+          <Link
+            href="/#categories"
             onClick={closeMenu}
             className={`${categoryLinkStyles} mt-3 inline-flex`}
           >
             Event categories <span aria-hidden="true">↓</span>
-          </a>
+          </Link>
         </nav>
       </div>
     </header>
