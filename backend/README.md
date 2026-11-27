@@ -13,16 +13,16 @@ composer seed
 composer serve
 ```
 
-The seed command is for local development. It adds six sample listings across Dhaka, Chattogram, Rajshahi, and Sylhet. Production web servers should use `public/` as the document root.
+The seed command is for local development. It adds nine sample listings across Dhaka, Chattogram, Rajshahi, and Sylhet. Production web servers should use `public/` as the document root.
 
-Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, including their scheme and port where applicable.
+Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, including their scheme and port where applicable. Process environment variables take precedence over `.env`.
 
 ## Public endpoints
 
 | Endpoint | Response |
 |---|---|
 | `GET /api/v1/health` | API status and Bangladesh market settings. |
-| `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
+| `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `featured=1`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
 | `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
 
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).

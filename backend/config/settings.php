@@ -7,7 +7,8 @@ use Dotenv\Dotenv;
 Dotenv::createImmutable(dirname(__DIR__))->safeLoad();
 
 $env = static function (string $name, string $default): string {
-    $value = $_ENV[$name] ?? $_SERVER[$name] ?? getenv($name);
+    $processValue = getenv($name);
+    $value = $processValue !== false ? $processValue : ($_ENV[$name] ?? $_SERVER[$name] ?? $default);
 
     return is_string($value) ? $value : $default;
 };

@@ -52,6 +52,10 @@ final class EventRepository
             $params['max_price'] = $filters['max_price'];
         }
 
+        if (isset($filters['featured'])) {
+            $where .= ' AND e.is_featured = 1';
+        }
+
         $count = $this->connection->prepare('SELECT COUNT(*)' . $where);
         $count->execute($params);
         $total = (int) $count->fetchColumn();

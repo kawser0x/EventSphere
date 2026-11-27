@@ -25,7 +25,7 @@ final class EventController
         $fields = [];
         $filters = [];
 
-        foreach (['q' => 120, 'category' => 16, 'location' => 160, 'max_price' => 13] as $name => $limit) {
+        foreach (['q' => 120, 'category' => 16, 'location' => 160, 'max_price' => 13, 'featured' => 1] as $name => $limit) {
             $value = $params[$name] ?? '';
             if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > $limit) {
                 $fields[$name] = sprintf('Use text with at most %d characters.', $limit);
@@ -40,6 +40,10 @@ final class EventController
 
         if (isset($filters['max_price']) && !preg_match('/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', $filters['max_price'])) {
             $fields['max_price'] = 'Enter a non-negative BDT amount with up to two decimal places.';
+        }
+
+        if (isset($filters['featured']) && $filters['featured'] !== '1') {
+            $fields['featured'] = 'Use 1 to show featured events.';
         }
 
         $page = $this->positiveInt($params, 'page', 1, 2147483647, $fields);

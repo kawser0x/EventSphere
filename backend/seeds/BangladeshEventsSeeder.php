@@ -98,6 +98,33 @@ final class BangladeshEventsSeeder extends AbstractSeed
                 'venue' => 'Earth & Ember Studio', 'district' => 'Dhaka', 'location' => 'Banani, Dhaka',
                 'price' => '1800.00', 'capacity' => 16, 'is_featured' => 0,
             ],
+            [
+                'organizer' => 'Dhaka Design Exchange',
+                'slug' => 'dhaka-design-forum',
+                'title' => 'Dhaka Design Forum',
+                'description' => 'Talks about product, architecture and visual design with an afternoon networking session.',
+                'category' => 'corporate', 'type' => 'ticketed', 'event_date' => '2026-12-20 10:00:00',
+                'venue' => 'The Assembly Hall', 'district' => 'Dhaka', 'location' => 'Gulshan, Dhaka',
+                'price' => '2500.00', 'capacity' => 240, 'is_featured' => 0,
+            ],
+            [
+                'organizer' => 'Little Lanterns Events',
+                'slug' => 'little-lanterns-birthday',
+                'title' => 'Little Lanterns Birthday',
+                'description' => 'A birthday package with a decorated cake table, balloons and hosted garden games.',
+                'category' => 'birthday', 'type' => 'service', 'event_date' => '2026-12-22 15:30:00',
+                'venue' => 'The Lantern Garden', 'district' => 'Dhaka', 'location' => 'Dhanmondi, Dhaka',
+                'price' => '22000.00', 'capacity' => 40, 'is_featured' => 0,
+            ],
+            [
+                'organizer' => 'Dhaka on Foot',
+                'slug' => 'old-dhaka-heritage-walk',
+                'title' => 'Old Dhaka Heritage Walk',
+                'description' => 'A guided walk through Old Dhaka’s historic lanes and riverfront.',
+                'category' => 'cultural', 'type' => 'ticketed', 'event_date' => '2026-12-26 09:00:00',
+                'venue' => 'Riverside Meeting Point', 'district' => 'Dhaka', 'location' => 'Old Dhaka, Dhaka',
+                'price' => '650.00', 'capacity' => 24, 'is_featured' => 0,
+            ],
         ];
     }
 }
