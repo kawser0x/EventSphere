@@ -1,0 +1,91 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { authClient } from "@/lib/auth-client";
+
+const fieldStyles = "mt-1.5 w-full rounded-xl border border-line bg-cream px-3.5 py-3 text-base text-forest outline-offset-2 focus-visible:outline-2 focus-visible:outline-forest";
+
+export function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const registering = mode === "register";
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get("email") ?? "").trim();
+    const password = String(fields.get("password") ?? "");
+    setError("");
+    setPending(true);
+
+    try {
+      const result = registering
+        ? await authClient.signUp.email({ name: String(fields.get("name") ?? "").trim(), email, password })
+        : await authClient.signIn.email({ email, password });
+
+      if (result.error) {
+        setError(result.error.message || "We couldn’t complete your request. Please try again.");
+        setPending(false);
+        return;
+      }
+
+      window.location.assign("/dashboard");
+    } catch {
+      setError("We couldn’t reach the sign-in service. Please try again.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto my-10 w-[calc(100%-2.5rem)] max-w-md rounded-[1.65rem] border border-line bg-white p-6 sm:my-16 sm:p-8">
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        {registering ? "Create an account" : "Sign in"}
+      </h1>
+
+      <form method="post" onSubmit={submit} className="mt-7 space-y-4">
+        {registering && (
+          <label className="block text-sm font-semibold">
+            Full name
+            <input name="name" autoComplete="name" required maxLength={100} className={fieldStyles} />
+          </label>
+        )}
+        <label className="block text-sm font-semibold">
+          Email address
+          <input name="email" type="email" autoComplete="email" required maxLength={254} className={fieldStyles} />
+        </label>
+        <label className="block text-sm font-semibold">
+          Password
+          <input
+            name="password"
+            type="password"
+            autoComplete={registering ? "new-password" : "current-password"}
+            required
+            minLength={registering ? 12 : undefined}
+            maxLength={128}
+            aria-describedby={registering ? "password-hint" : undefined}
+            className={fieldStyles}
+          />
+        </label>
+        {registering && <p id="password-hint" className="text-sm text-moss">Use at least 12 characters.</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <button
+          type="submit"
+          disabled={pending}
+          className="w-full cursor-pointer rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-cream outline-offset-4 hover:bg-deep-forest focus-visible:outline-2 focus-visible:outline-forest disabled:cursor-wait disabled:opacity-70"
+        >
+          {pending ? "Please wait…" : registering ? "Create account" : "Sign in"}
+        </button>
+      </form>
+
+      <p className="mt-6 border-t border-line pt-5 text-sm text-moss">
+        {registering ? "Already have an account? " : "New to EventSphere? "}
+        <Link href={registering ? "/login" : "/register"} className="font-semibold text-forest underline underline-offset-4">
+          {registering ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
+    </div>
+  );
+}

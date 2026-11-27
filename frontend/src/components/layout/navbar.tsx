@@ -21,10 +21,12 @@ const linkStyles =
 const categoryLinkStyles =
   "w-fit items-center gap-2.5 rounded-full bg-citrus px-4 py-2.5 text-sm font-semibold text-forest outline-offset-4 transition-colors hover:bg-citrus-hover focus-visible:outline-2 focus-visible:outline-forest";
 
-export function Navbar() {
+export function Navbar({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const accountHref = signedIn ? "/dashboard" : "/login";
+  const accountLabel = signedIn ? "Dashboard" : "Sign in";
 
   function closeMenu() {
     setIsOpen(false);
@@ -61,12 +63,14 @@ export function Navbar() {
             </ul>
           </nav>
 
-          <Link
-            href="/#categories"
-            className={`${categoryLinkStyles} hidden justify-self-end md:inline-flex`}
-          >
-            Event categories <span aria-hidden="true">↓</span>
-          </Link>
+          <div className="hidden items-center justify-end gap-4 md:flex">
+            <Link href="/#categories" className={`${linkStyles} hidden whitespace-nowrap lg:block`}>
+              Categories
+            </Link>
+            <Link href={accountHref} className={`${categoryLinkStyles} inline-flex whitespace-nowrap`}>
+              {accountLabel}
+            </Link>
+          </div>
 
           <button
             ref={menuButton}
@@ -111,13 +115,14 @@ export function Navbar() {
               </li>
             ))}
           </ul>
-          <Link
-            href="/#categories"
-            onClick={closeMenu}
-            className={`${categoryLinkStyles} mt-3 inline-flex`}
-          >
-            Event categories <span aria-hidden="true">↓</span>
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <Link href={accountHref} onClick={closeMenu} className={`${categoryLinkStyles} inline-flex`}>
+              {accountLabel}
+            </Link>
+            <Link href="/#categories" onClick={closeMenu} className={linkStyles}>
+              Event categories
+            </Link>
+          </div>
         </nav>
       </div>
     </header>
