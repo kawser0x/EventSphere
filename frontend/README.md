@@ -6,6 +6,10 @@ Install dependencies with `npm ci` and start the [EventSphere PHP API](../backen
 
 The default API URL is `http://127.0.0.1:8080/api/v1`. To use another origin, copy `.env.example` to `.env.local` and set `EVENTSPHERE_API_URL` to the API base URL, including `/api/v1`. Set the same variable in the deployment environment for a hosted API. Next.js reads it on the server.
 
+## Authentication setup
+
+Copy `.env.example` to `.env` and set `DB_*` to the same database used by the PHP API. Set `BETTER_AUTH_URL` to the frontend origin and generate a private `BETTER_AUTH_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Run `npm run auth:migrate` to set up the Better Auth tables. The PHP app migrations manage the catalog tables separately.
+
 First, run the development server:
 
 ```bash
