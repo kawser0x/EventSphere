@@ -7,10 +7,18 @@ import { authClient } from "@/lib/auth-client";
 
 const fieldStyles = "mt-1.5 w-full rounded-xl border border-line bg-cream px-3.5 py-3 text-base text-forest outline-offset-2 focus-visible:outline-2 focus-visible:outline-forest";
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
+export function AuthForm({
+  mode,
+  googleEnabled = false,
+  googleFailed = false,
+}: {
+  mode: "login" | "register";
+  googleEnabled?: boolean;
+  googleFailed?: boolean;
+}) {
   const registering = mode === "register";
   const router = useRouter();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(googleFailed ? "Google sign-in couldn’t be completed. Please try again." : "");
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,6 +50,24 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       router.refresh();
     } catch {
       setError("We couldn’t reach the sign-in service. Please try again.");
+      setPending(false);
+    }
+  }
+
+  async function signInWithGoogle() {
+    setError("");
+    setPending(true);
+
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+        errorCallbackURL: "/login?google=failed",
+      });
+
+      if (result.error) throw new Error(result.error.message);
+    } catch {
+      setError("Google sign-in couldn’t be started. Please try again.");
       setPending(false);
     }
   }
@@ -95,6 +121,17 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {pending ? "Please wait…" : registering ? "Create account" : "Sign in"}
         </button>
       </form>
+
+      {googleEnabled && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={signInWithGoogle}
+          className="mt-3 w-full cursor-pointer rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-forest outline-offset-4 hover:border-forest/50 focus-visible:outline-2 disabled:cursor-wait disabled:opacity-70"
+        >
+          Continue with Google
+        </button>
+      )}
 
       <p className="mt-6 border-t border-line pt-5 text-sm text-moss">
         {registering ? "Already have an account? " : "New to EventSphere? "}

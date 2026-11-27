@@ -4,6 +4,9 @@ import { admin, jwt } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createPool } from "mysql2/promise";
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const google = googleClientId && googleClientSecret ? { clientId: googleClientId, clientSecret: googleClientSecret } : undefined;
 const database = createPool({
   host: process.env.DB_HOST ?? "127.0.0.1",
   port: Number(process.env.DB_PORT ?? 3306),
@@ -18,6 +21,8 @@ database.on("connection", (connection) => {
   connection.query("SET SESSION time_zone = '+00:00'");
 });
 
+export const googleSignInEnabled = Boolean(google);
+
 export const auth = betterAuth({
   appName: "EventSphere",
   baseURL: process.env.BETTER_AUTH_URL,
@@ -27,6 +32,8 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 12,
   },
+  socialProviders: google ? { google } : undefined,
+  account: { accountLinking: { enabled: false } },
   databaseHooks: {
     user: {
       create: {
