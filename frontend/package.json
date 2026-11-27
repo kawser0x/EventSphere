@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "auth:migrate": "auth migrate --config src/lib/auth.ts --yes",
+    "auth:migrate": "node scripts/migrate-auth.mjs",
     "auth:admin": "auth create-admin --config src/lib/auth.ts --role admin"
   },
   "dependencies": {

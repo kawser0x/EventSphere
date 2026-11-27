@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { apiUrl } from "@/lib/api-url";
 import type { CatalogEvent, EventCategory } from "./catalog";
 
 type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity"> & {
@@ -34,12 +35,7 @@ function toCatalogEvent({ event_date, organizer_name, ...event }: ApiEvent): Cat
 }
 
 function request(path: string, params?: URLSearchParams) {
-  const base = (process.env.EVENTSPHERE_API_URL || "http://127.0.0.1:8080/api/v1").replace(/\/+$/, "");
-  const url = new URL(`${base}/${path}`);
-
-  if (params) url.search = params.toString();
-
-  return fetch(url, {
+  return fetch(apiUrl(path, params), {
     cache: "no-store",
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(5000),

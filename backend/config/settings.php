@@ -25,4 +25,10 @@ return [
         'user' => $env('DB_USER', 'eventsphere'),
         'pass' => $env('DB_PASS', ''),
     ],
+    'jwt' => [
+        'issuer' => $env('JWT_ISSUER', 'http://localhost:3000'),
+        'audience' => $env('JWT_AUDIENCE', 'eventsphere-api'),
+        'jwks_url' => $env('JWKS_URL', 'http://127.0.0.1:3000/api/auth/jwks'),
+        'cache_directory' => dirname(__DIR__) . '/storage/cache',
+    ],
 ];

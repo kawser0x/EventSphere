@@ -1,5 +1,6 @@
 /vendor/
 /.tools/
+/storage/cache/
 /.env
 /.env.*
 !/.env.example

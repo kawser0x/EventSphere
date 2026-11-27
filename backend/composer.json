@@ -4,8 +4,11 @@
   "type": "project",
   "require": {
     "php": "^8.2",
+    "ext-curl": "*",
+    "ext-openssl": "*",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
+    "firebase/php-jwt": "^7.2.2",
     "robmorgan/phinx": "^0.16",
     "slim/psr7": "^1.7",
     "slim/slim": "^4.15",

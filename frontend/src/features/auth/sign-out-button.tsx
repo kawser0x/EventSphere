@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOutButton() {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
@@ -14,7 +16,8 @@ export function SignOutButton() {
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message);
-      window.location.assign("/");
+      router.replace("/");
+      router.refresh();
     } catch {
       setError(true);
       setPending(false);

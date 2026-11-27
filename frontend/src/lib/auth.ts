@@ -1,22 +1,28 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
-import { admin } from "better-auth/plugins";
+import { admin, jwt } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createPool } from "mysql2/promise";
+
+const database = createPool({
+  host: process.env.DB_HOST ?? "127.0.0.1",
+  port: Number(process.env.DB_PORT ?? 3306),
+  database: process.env.DB_NAME ?? "eventsphere",
+  user: process.env.DB_USER ?? "eventsphere",
+  password: process.env.DB_PASS ?? "",
+  timezone: "Z",
+  connectionLimit: 5,
+});
+
+database.on("connection", (connection) => {
+  connection.query("SET SESSION time_zone = '+00:00'");
+});
 
 export const auth = betterAuth({
   appName: "EventSphere",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
-  database: createPool({
-    host: process.env.DB_HOST ?? "127.0.0.1",
-    port: Number(process.env.DB_PORT ?? 3306),
-    database: process.env.DB_NAME ?? "eventsphere",
-    user: process.env.DB_USER ?? "eventsphere",
-    password: process.env.DB_PASS ?? "",
-    timezone: "Z",
-    connectionLimit: 5,
-  }),
+  database,
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 12,
@@ -37,5 +43,17 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [admin({ roles: { user: userAc, organizer: userAc, admin: adminAc } })],
+  plugins: [
+    admin({ roles: { user: userAc, organizer: userAc, admin: adminAc } }),
+    jwt({
+      jwks: { keyPairConfig: { alg: "RS256" } },
+      jwt: {
+        issuer: process.env.BETTER_AUTH_URL,
+        audience: process.env.JWT_AUDIENCE ?? "eventsphere-api",
+        expirationTime: "5m",
+        definePayload: ({ user, session }) => ({ role: user.role ?? "user", sid: session.id }),
+      },
+      disableSettingJwtHeader: true,
+    }),
+  ],
 });

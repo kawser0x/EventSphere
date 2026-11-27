@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
@@ -8,6 +9,7 @@ const fieldStyles = "mt-1.5 w-full rounded-xl border border-line bg-cream px-3.5
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const registering = mode === "register";
+  const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -36,7 +38,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         return;
       }
 
-      window.location.assign("/dashboard");
+      router.replace("/dashboard");
+      router.refresh();
     } catch {
       setError("We couldn’t reach the sign-in service. Please try again.");
       setPending(false);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { getApiProfile } from "@/lib/api-profile";
 import { dashboardNames, isAccountRole, requireDashboardSession } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/[role]">): Promise<Metadata> {
@@ -16,12 +17,14 @@ export default async function RoleDashboard({ params }: PageProps<"/dashboard/[r
   if (!isAccountRole(requestedRole)) notFound();
   if (requestedRole !== role) redirect(`/dashboard/${role}`);
 
+  const profile = await getApiProfile().catch(() => session.user);
+
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14 lg:px-12">
       <h1 className="text-4xl font-semibold tracking-tight">{dashboardNames[role]}</h1>
       <section className="mt-6 max-w-xl rounded-[1.35rem] border border-line bg-white p-6">
-        <h2 className="break-words text-xl font-semibold">{session.user.name}</h2>
-        <p className="mt-1 break-words text-sm text-moss">{session.user.email}</p>
+        <h2 className="break-words text-xl font-semibold">{profile.name}</h2>
+        <p className="mt-1 break-words text-sm text-moss">{profile.email}</p>
         <div className="mt-5"><SignOutButton /></div>
       </section>
     </div>
