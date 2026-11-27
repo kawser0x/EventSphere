@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #fcfcf7;
+  --color-cream-shade: #eff2e8;
+  --color-line: #dfe6db;
+  --color-forest: #17392c;
+  --color-deep-forest: #112e24;
+  --color-moss: #435b4e;
+  --color-sage: #bdcfc3;
+  --color-citrus: #d8ef9f;
+  --color-citrus-hover: #cbe982;
+}
