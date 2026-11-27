@@ -10,6 +10,8 @@ The default API URL is `http://127.0.0.1:8080/api/v1`. To use another origin, co
 
 Copy `.env.example` to `.env` and set `DB_*` to the same database used by the PHP API. Set `BETTER_AUTH_URL` to the frontend origin and generate a private `BETTER_AUTH_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Run `npm run auth:migrate` to set up the Better Auth tables. The PHP app migrations manage the catalog tables separately.
 
+Email sign-up supports customer and organizer accounts. Create the first administrator with `npm run auth:admin -- --email admin@example.com --name "EventSphere Admin"` and enter the password at the CLI prompt.
+
 First, run the development server:
 
 ```bash

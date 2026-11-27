@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "auth:migrate": "auth migrate --config src/lib/auth.ts --yes"
+    "auth:migrate": "auth migrate --config src/lib/auth.ts --yes",
+    "auth:admin": "auth create-admin --config src/lib/auth.ts --role admin"
   },
   "dependencies": {
     "better-auth": "^1.7.28",

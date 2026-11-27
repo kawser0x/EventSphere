@@ -1,4 +1,7 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { admin } from "better-auth/plugins";
+import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createPool } from "mysql2/promise";
 
 export const auth = betterAuth({
@@ -18,4 +21,21 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 12,
   },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, context) => {
+          if (context?.path !== "/sign-up/email") return;
+
+          const role = context.body?.signupRole ?? "user";
+          if (role !== "user" && role !== "organizer") {
+            throw new APIError("BAD_REQUEST", { message: "Choose a customer or organizer account." });
+          }
+
+          return { data: { ...user, role } };
+        },
+      },
+    },
+  },
+  plugins: [admin({ roles: { user: userAc, organizer: userAc, admin: adminAc } })],
 });

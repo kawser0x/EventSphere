@@ -22,9 +22,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setPending(true);
 
     try {
-      const result = registering
-        ? await authClient.signUp.email({ name: String(fields.get("name") ?? "").trim(), email, password })
-        : await authClient.signIn.email({ email, password });
+      const registration = {
+        name: String(fields.get("name") ?? "").trim(),
+        email,
+        password,
+        signupRole: String(fields.get("signupRole") ?? "user"),
+      };
+      const result = registering ? await authClient.signUp.email(registration) : await authClient.signIn.email({ email, password });
 
       if (result.error) {
         setError(result.error.message || "We couldn’t complete your request. Please try again.");
@@ -47,10 +51,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
       <form method="post" onSubmit={submit} className="mt-7 space-y-4">
         {registering && (
-          <label className="block text-sm font-semibold">
-            Full name
-            <input name="name" autoComplete="name" required maxLength={100} className={fieldStyles} />
-          </label>
+          <>
+            <label className="block text-sm font-semibold">
+              Full name
+              <input name="name" autoComplete="name" required maxLength={100} className={fieldStyles} />
+            </label>
+            <label className="block text-sm font-semibold">
+              Account type
+              <select name="signupRole" defaultValue="user" className={fieldStyles}>
+                <option value="user">Customer</option>
+                <option value="organizer">Organizer</option>
+              </select>
+            </label>
+          </>
         )}
         <label className="block text-sm font-semibold">
           Email address
