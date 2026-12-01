@@ -6,6 +6,7 @@ namespace EventSphere\Controllers;
 
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
+use EventSphere\Market;
 use EventSphere\Repositories\EventRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -13,8 +14,6 @@ use Slim\Exception\HttpNotFoundException;
 
 final class EventController
 {
-    private const CATEGORIES = ['birthday', 'wedding', 'concert', 'corporate', 'cultural', 'others'];
-
     public function __construct(private readonly array $database)
     {
     }
@@ -34,7 +33,7 @@ final class EventController
             }
         }
 
-        if (isset($filters['category']) && !in_array($filters['category'], self::CATEGORIES, true)) {
+        if (isset($filters['category']) && !in_array($filters['category'], Market::EVENT_CATEGORIES, true)) {
             $fields['category'] = 'Choose a supported event category.';
         }
 

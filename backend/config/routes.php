@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use EventSphere\Auth\JwtVerifier;
 use EventSphere\Controllers\EventController;
+use EventSphere\Controllers\OrganizerController;
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
@@ -44,6 +45,11 @@ return static function (App $app, array $settings): void {
     ): ResponseInterface {
         return JsonResponse::write($response, ['data' => $request->getAttribute('auth.user')]);
     })->add($authenticate);
+
+    $organizers = new OrganizerController($settings['database']);
+    $organizerRole = new RequireRole('organizer');
+    $app->get('/api/v1/organizer/application', [$organizers, 'application'])
+        ->add($organizerRole)->add($authenticate);
 
     $app->get('/api/v1/admin/stats', static function (
         ServerRequestInterface $request,
