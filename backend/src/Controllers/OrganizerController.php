@@ -88,8 +88,8 @@ final class OrganizerController
         $newNames = [];
         try {
             foreach ($documents as $type => $document) {
-                $newNames[] = $document['storage_name'];
                 $this->storage->store($uploads[$type], $document['storage_name']);
+                $newNames[] = $document['storage_name'];
             }
             $oldNames = $repository->submit($user['id'], $fields, $documents);
         } catch (Throwable $error) {

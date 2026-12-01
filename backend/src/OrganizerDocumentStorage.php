@@ -35,11 +35,8 @@ final class OrganizerDocumentStorage
         }
 
         $stream = $upload->getStream();
-        try {
-            $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($stream->read(8192));
-        } finally {
-            $stream->close();
-        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($stream->read(8192));
+        $stream->rewind();
 
         if (!is_string($mime) || !isset(self::EXTENSIONS[$mime])) {
             return null;
@@ -61,9 +58,33 @@ final class OrganizerDocumentStorage
     public function store(UploadedFileInterface $upload, string $name): void
     {
         $target = $this->filePath($name, true);
-        $upload->moveTo($target);
-        if (PHP_OS_FAMILY !== 'Windows' && !chmod($target, 0600)) {
-            throw new RuntimeException('Private document permissions could not be set.');
+        $source = $upload->getStream()->detach();
+        if (!is_resource($source)) {
+            throw new RuntimeException('Uploaded document stream is unavailable.');
+        }
+
+        $output = null;
+        $complete = false;
+        try {
+            $output = fopen($target, 'xb');
+            if ($output === false || (PHP_OS_FAMILY !== 'Windows' && !chmod($target, 0600))) {
+                throw new RuntimeException('Private document file could not be opened.');
+            }
+            if (stream_copy_to_stream($source, $output, self::MAX_BYTES + 1) !== $upload->getSize()) {
+                throw new RuntimeException('Private document was not written in full.');
+            }
+            $complete = fflush($output);
+            if (!$complete) {
+                throw new RuntimeException('Private document could not be saved.');
+            }
+        } finally {
+            fclose($source);
+            if (is_resource($output)) {
+                fclose($output);
+                if (!$complete && !unlink($target)) {
+                    error_log('An incomplete organizer document could not be removed.');
+                }
+            }
         }
     }
 

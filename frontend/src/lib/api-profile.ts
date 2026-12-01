@@ -1,19 +1,29 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { cache } from "react";
 import { apiUrl } from "./api-url";
 import { auth } from "./auth";
 
-export async function getApiProfile() {
+const getToken = cache(async () => {
   const { token } = await auth.api.getToken({ headers: await headers() });
-  const response = await fetch(apiUrl("me"), {
+  return token;
+});
+
+export async function fetchAccountData<T>(path: string, params?: URLSearchParams): Promise<T> {
+  const token = await getToken();
+  const response = await fetch(apiUrl(path, params), {
     cache: "no-store",
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(5000),
   });
 
-  if (!response.ok) throw new Error(`Profile API returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Account API returned HTTP ${response.status}`);
 
-  const result: { data: { name: string; email: string } } = await response.json();
+  return response.json() as Promise<T>;
+}
+
+export async function getApiProfile() {
+  const result = await fetchAccountData<{ data: { name: string; email: string } }>("me");
   return result.data;
 }

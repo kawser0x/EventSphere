@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { OrganizerApplicationSection, OrganizerReviewSection } from "@/features/organizers/dashboard";
 import { getApiProfile } from "@/lib/api-profile";
 import { dashboardNames, isAccountRole, requireDashboardSession } from "@/lib/auth-session";
 
@@ -10,7 +11,7 @@ export async function generateMetadata({ params }: PageProps<"/dashboard/[role]"
   return { title: `${isAccountRole(role) ? dashboardNames[role] : "Dashboard"} | EventSphere` };
 }
 
-export default async function RoleDashboard({ params }: PageProps<"/dashboard/[role]">) {
+export default async function RoleDashboard({ params, searchParams }: PageProps<"/dashboard/[role]">) {
   const { role: requestedRole } = await params;
   const { session, role } = await requireDashboardSession();
 
@@ -27,6 +28,8 @@ export default async function RoleDashboard({ params }: PageProps<"/dashboard/[r
         <p className="mt-1 break-words text-sm text-moss">{profile.email}</p>
         <div className="mt-5"><SignOutButton /></div>
       </section>
+      {role === "organizer" && <OrganizerApplicationSection />}
+      {role === "admin" && <OrganizerReviewSection filters={await searchParams} />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 Install dependencies with `npm ci` and start the [EventSphere PHP API](../backend/README.md) with its database migrated and seeded. Home, Explore, and Event Details read from that API.
 
-The default API URL is `http://127.0.0.1:8080/api/v1`. To use another origin, copy `.env.example` to `.env.local` and set `EVENTSPHERE_API_URL` to the API base URL, including `/api/v1`. Set the same variable in the deployment environment for a hosted API. Next.js reads it on the server.
+The default API URL is `http://127.0.0.1:8080/api/v1`. To use another origin, set `EVENTSPHERE_API_URL` to the API base URL, including `/api/v1`. This URL must be reachable from both the Next.js server and the browser. Add the frontend origin to the PHP API's `CORS_ALLOWED_ORIGINS`.
 
 ## Authentication setup
 
@@ -13,6 +13,10 @@ Copy `.env.example` to `.env` and set `DB_*` to the same database used by the PH
 Email sign-up supports customer and organizer accounts. Create the first administrator with `npm run auth:admin -- --email admin@example.com --name "EventSphere Admin"` and enter the password at the CLI prompt.
 
 The Register and Sign in pages both offer Google sign-in. To enable it, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment. Add `http://localhost:3000/api/auth/callback/google` as the local authorized redirect URI in the Google OAuth client, and add the equivalent HTTPS callback for each deployed frontend. Google sign-up creates a customer account. Organizers use the email registration form. Use the sign-in method associated with the account.
+
+## Organizer verification
+
+Organizers submit business details and at least one proof document from `/dashboard/organizer`. Admins can download the proof and approve or reject submissions at `/dashboard/admin`. The organizer receives the decision in their dashboard and can replace their documents and resubmit after a rejection. Set up [private document storage](../backend/README.md#organizer-documents) before using these forms.
 
 First, run the development server:
 
