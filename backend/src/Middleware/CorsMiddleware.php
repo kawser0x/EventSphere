@@ -13,6 +13,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class CorsMiddleware implements MiddlewareInterface
 {
+    private const ALLOWED_METHODS = ['GET', 'POST', 'PATCH'];
+
     /** @param list<string> $allowedOrigins */
     public function __construct(
         private readonly ResponseFactoryInterface $responses,
@@ -27,7 +29,7 @@ final class CorsMiddleware implements MiddlewareInterface
         $requestedMethod = $request->getHeaderLine('Access-Control-Request-Method');
 
         if ($request->getMethod() === 'OPTIONS' && $origin !== '' && $requestedMethod !== '') {
-            if (!$allowed || $requestedMethod !== 'GET') {
+            if (!$allowed || !in_array($requestedMethod, self::ALLOWED_METHODS, true)) {
                 return JsonResponse::write($this->responses->createResponse(), [
                     'error' => ['code' => 'forbidden', 'message' => 'The CORS request is not allowed.'],
                 ], 403)->withHeader('Vary', 'Origin, Access-Control-Request-Method');
@@ -36,7 +38,7 @@ final class CorsMiddleware implements MiddlewareInterface
             return $this->responses->createResponse(204)
                 ->withHeader('Vary', 'Origin, Access-Control-Request-Method')
                 ->withHeader('Access-Control-Allow-Origin', $origin)
-                ->withHeader('Access-Control-Allow-Methods', 'GET')
+                ->withHeader('Access-Control-Allow-Methods', implode(', ', self::ALLOWED_METHODS))
                 ->withHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
         }
 

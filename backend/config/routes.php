@@ -10,6 +10,7 @@ use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
 use EventSphere\Middleware\JwtAuthMiddleware;
 use EventSphere\Middleware\RequireRole;
+use EventSphere\OrganizerDocumentStorage;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -46,10 +47,18 @@ return static function (App $app, array $settings): void {
         return JsonResponse::write($response, ['data' => $request->getAttribute('auth.user')]);
     })->add($authenticate);
 
-    $organizers = new OrganizerController($settings['database']);
+    $documents = $settings['organizer_documents'];
+    $organizers = new OrganizerController(
+        $settings['database'],
+        new OrganizerDocumentStorage($documents['path'], $documents['secret']),
+    );
     $organizerRole = new RequireRole('organizer');
     $app->get('/api/v1/organizer/application', [$organizers, 'application'])
         ->add($organizerRole)->add($authenticate);
+    $app->post('/api/v1/organizer/application', [$organizers, 'submit'])
+        ->add($organizerRole)->add($authenticate);
+    $app->get('/api/v1/organizer/documents/{id:[1-9][0-9]{0,19}}/url', [$organizers, 'documentUrl'])->add($authenticate);
+    $app->get('/api/v1/files/{token:[a-f0-9.]+}', [$organizers, 'downloadDocument'])->add($authenticate);
 
     $app->get('/api/v1/admin/stats', static function (
         ServerRequestInterface $request,

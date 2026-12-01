@@ -26,7 +26,7 @@
     "sort-packages": true
   },
   "scripts": {
-    "serve": "@php -S 127.0.0.1:8080 -t public public/index.php",
+    "serve": "@php -d upload_max_filesize=5M -d post_max_size=12M -S 127.0.0.1:8080 -t public public/index.php",
     "migrate": "@php vendor/bin/phinx migrate",
     "seed": "@php vendor/bin/phinx seed:run -s BangladeshEventsSeeder"
   }

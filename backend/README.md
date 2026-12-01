@@ -4,7 +4,7 @@ EventSphere serves the Bangladesh market. Prices are in BDT and event times are 
 
 ## Run locally
 
-Use 64-bit PHP 8.2 or newer with the `pdo_mysql` extension, Composer 2, and MySQL 8. Create an empty UTF-8 (`utf8mb4`) database and a database user with access to it. From the backend directory, copy `.env.example` to `.env` and set the `DB_*` variables.
+Use 64-bit PHP 8.2 or newer with the `pdo_mysql`, `mbstring`, and `fileinfo` extensions, Composer 2, and MySQL 8. Create an empty UTF-8 (`utf8mb4`) database and a database user with access to it. From the backend directory, copy `.env.example` to `.env` and set the `DB_*` variables.
 
 ```sh
 composer install
@@ -39,5 +39,15 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 |---|---|
 | `GET /api/v1/me` | Active customer, organizer, or admin session. Returns the user’s ID, name, email, and current role. |
 | `GET /api/v1/admin/stats` | Active admin session. Returns counts of registered users and pending events and organizers. |
+| `GET /api/v1/organizer/application` | Organizer. Returns the current application, its document metadata, and the district options. |
+| `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
+| `GET /api/v1/organizer/documents/{id}/url` | Document owner or admin. Issues a private download path valid for two minutes. |
+| `GET /api/v1/files/{token}` | The same authenticated user who requested the path. Downloads the document as an attachment. |
 
 Invalid or revoked sessions return `401`. Banned accounts and insufficient roles return `403`.
+
+## Organizer documents
+
+Set `FILE_SIGNING_SECRET` to a random value of at least 32 characters. For example, generate one with `php -r "echo bin2hex(random_bytes(32));"` and save it in the backend's ignored `.env` file. The API stores PDF, JPEG, and PNG uploads in `storage/private/` by default. Set `PRIVATE_STORAGE_PATH` to a directory outside `public/` if you use a separate private volume. Give the PHP process access and keep the volume outside web server static routes.
+
+Each document may be up to 5 MB. For deployed PHP and reverse proxies, set `upload_max_filesize=5M` and allow a request body of at least 12 MB. The local `composer serve` command sets the PHP limits.

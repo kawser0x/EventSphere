@@ -7,14 +7,166 @@ namespace EventSphere\Controllers;
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
+use EventSphere\OrganizerDocumentStorage;
 use EventSphere\Repositories\OrganizerRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Slim\Psr7\Stream;
+use Throwable;
 
 final class OrganizerController
 {
-    public function __construct(private readonly array $database)
+    public function __construct(
+        private readonly array $database,
+        private readonly OrganizerDocumentStorage $storage,
+    ) {
+    }
+
+    public function submit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
+        if (!$this->storage->configured()) {
+            return $this->error($response, 503, 'storage_unavailable', 'Document upload is temporarily unavailable.');
+        }
+        if (!str_starts_with(strtolower($request->getHeaderLine('Content-Type')), 'multipart/form-data;')) {
+            return $this->error($response, 415, 'unsupported_media_type', 'Submit the form with multipart form data.');
+        }
+
+        $user = $request->getAttribute('auth.user');
+        $body = (array) $request->getParsedBody();
+        $fields = [];
+        $errors = [];
+        foreach (['business_name' => 140, 'phone' => 24, 'district' => 64, 'address' => 250, 'category_specialization' => 16] as $field => $limit) {
+            $value = $body[$field] ?? null;
+            if (!is_string($value) || trim($value) === '' || !mb_check_encoding($value, 'UTF-8')
+                || mb_strlen(trim($value), 'UTF-8') > $limit || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                $errors[$field] = sprintf('Enter text with 1 to %d characters.', $limit);
+                continue;
+            }
+            $fields[$field] = trim($value);
+        }
+
+        if (isset($fields['phone']) && !preg_match('/\A(?:\+880|880|0)\d{8,10}\z/', str_replace([' ', '-'], '', $fields['phone']))) {
+            $errors['phone'] = 'Enter a Bangladesh phone number, such as 01712345678 or +8801712345678.';
+        }
+        if (isset($fields['district']) && !in_array($fields['district'], Market::DISTRICTS, true)) {
+            $errors['district'] = 'Choose a district in Bangladesh.';
+        }
+        if (isset($fields['category_specialization']) && !in_array($fields['category_specialization'], Market::EVENT_CATEGORIES, true)) {
+            $errors['category_specialization'] = 'Choose a supported event category.';
+        }
+
+        $uploads = $request->getUploadedFiles()['documents'] ?? [];
+        $documents = [];
+        if (!is_array($uploads)) {
+            $errors['documents'] = 'Choose a trade license or business proof.';
+        } else {
+            foreach ($uploads as $type => $upload) {
+                if (!in_array($type, OrganizerDocumentStorage::TYPES, true) || !$upload instanceof UploadedFileInterface) {
+                    $errors['documents'] = 'Choose supported document types.';
+                    continue;
+                }
+                if ($upload->getError() === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                $document = $this->storage->inspect($upload);
+                if ($document === null) {
+                    $errors['documents'] = 'Upload PDF, JPEG, or PNG files of up to 5 MB each.';
+                    continue;
+                }
+                $documents[$type] = $document;
+            }
+        }
+        if ($documents === []) {
+            $errors['documents'] ??= 'Upload at least one document. Each file must be 5 MB or smaller.';
+        }
+        if ($errors !== []) {
+            return $this->error($response, 422, 'validation_error', 'Check the highlighted application fields.', $errors);
+        }
+
+        $repository = $this->repository();
+        $newNames = [];
+        try {
+            foreach ($documents as $type => $document) {
+                $newNames[] = $document['storage_name'];
+                $this->storage->store($uploads[$type], $document['storage_name']);
+            }
+            $oldNames = $repository->submit($user['id'], $fields, $documents);
+        } catch (Throwable $error) {
+            $this->removeDocuments($newNames);
+            throw $error;
+        }
+        if ($oldNames === null) {
+            $this->removeDocuments($newNames);
+            return $this->error($response, 409, 'application_locked', 'Only new or rejected applications can be submitted.');
+        }
+        $this->removeDocuments($oldNames);
+
+        return JsonResponse::write($response, ['data' => $repository->application($user['id'])], 201)
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    public function documentUrl(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $user = $request->getAttribute('auth.user');
+        if ($this->repository()->accessibleDocument($args['id'], $user) === null) {
+            return $this->error($response, 404, 'document_not_found', 'Document not found.');
+        }
+        if (!$this->storage->configured()) {
+            return $this->error($response, 503, 'storage_unavailable', 'Document download is temporarily unavailable.');
+        }
+
+        return JsonResponse::write($response, [
+            'data' => ['path' => 'files/' . $this->storage->sign($args['id'], $user['id'])],
+        ])->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    public function downloadDocument(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $user = $request->getAttribute('auth.user');
+        $id = $this->storage->configured() ? $this->storage->verify($args['token'], $user['id']) : null;
+        if ($id === null) {
+            return $this->error($response, 403, 'invalid_document_link', 'This document link is invalid or expired.');
+        }
+        $document = $this->repository()->accessibleDocument($id, $user);
+        $file = $document === null ? null : $this->storage->open($document['storage_name']);
+        if ($file === null) {
+            return $this->error($response, 404, 'document_not_found', 'Document not found.');
+        }
+
+        return $response->withBody(new Stream($file))
+            ->withHeader('Content-Type', $document['mime_type'])
+            ->withHeader('Content-Length', (string) $document['size_bytes'])
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $document['original_name'] . '"')
+            ->withHeader('Referrer-Policy', 'no-referrer')
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    private function removeDocuments(array $names): void
+    {
+        foreach ($names as $name) {
+            try {
+                $this->storage->remove($name);
+            } catch (Throwable) {
+                error_log('An organizer document could not be removed from private storage.');
+            }
+        }
+    }
+
+    private function error(
+        ResponseInterface $response,
+        int $status,
+        string $code,
+        string $message,
+        array $fields = [],
+    ): ResponseInterface {
+        $error = ['code' => $code, 'message' => $message];
+        if ($fields !== []) {
+            $error['fields'] = $fields;
+        }
+
+        return JsonResponse::write($response, ['error' => $error], $status)
+            ->withHeader('Cache-Control', 'private, no-store');
     }
 
     public function application(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
