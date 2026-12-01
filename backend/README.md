@@ -43,6 +43,8 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
 | `GET /api/v1/organizer/documents/{id}/url` | Document owner or admin. Issues a private download path valid for two minutes. |
 | `GET /api/v1/files/{token}` | The same authenticated user who requested the path. Downloads the document as an attachment. |
+| `GET /api/v1/admin/organizers` | Admin. Lists submitted applications by `status` (default `pending`) and `page`. |
+| `PATCH /api/v1/admin/organizers/{id}/status` | Admin. Send JSON with `status` (`approved` or `rejected`) and a `document_id` from the pending submission. Rejection requires a `reason` up to 500 characters. A decision on a stale submission returns `409`. |
 
 Invalid or revoked sessions return `401`. Banned accounts and insufficient roles return `403`.
 

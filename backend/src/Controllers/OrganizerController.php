@@ -142,6 +142,58 @@ final class OrganizerController
             ->withHeader('Cache-Control', 'private, no-store');
     }
 
+    public function reviewQueue(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $params = $request->getQueryParams();
+        $status = $params['status'] ?? 'pending';
+        $page = filter_var($params['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => [
+            'min_range' => 1, 'max_range' => 2147483647,
+        ]]);
+        if (!in_array($status, ['pending', 'approved', 'rejected'], true) || $page === false) {
+            return $this->error($response, 422, 'validation_error', 'Choose a valid status and page.');
+        }
+
+        return JsonResponse::write($response, $this->repository()->reviewQueue($status, $page))
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    public function review(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $body = (array) $request->getParsedBody();
+        $status = $body['status'] ?? null;
+        $documentId = $body['document_id'] ?? null;
+        $reason = $body['reason'] ?? null;
+        $errors = [];
+        if (!in_array($status, ['approved', 'rejected'], true)) {
+            $errors['status'] = 'Choose approved or rejected.';
+        }
+        if (!is_string($documentId) || !preg_match('/\A[1-9][0-9]{0,19}\z/', $documentId)) {
+            $errors['document_id'] = 'Provide a document ID from this submission.';
+        }
+        if ($status === 'rejected' && (!is_string($reason) || trim($reason) === '' || !mb_check_encoding($reason, 'UTF-8')
+            || mb_strlen(trim($reason), 'UTF-8') > 500)) {
+            $errors['reason'] = 'Enter a rejection reason with 1 to 500 characters.';
+        }
+        if ($errors !== []) {
+            return $this->error($response, 422, 'validation_error', 'Check the review fields.', $errors);
+        }
+
+        $reviewer = $request->getAttribute('auth.user')['id'];
+        $updated = $this->repository()->review(
+            $args['id'],
+            $documentId,
+            $reviewer,
+            $status,
+            $status === 'rejected' ? trim($reason) : null,
+        );
+        if (!$updated) {
+            return $this->error($response, 409, 'application_changed', 'This submission is no longer pending. Refresh to see the latest application.');
+        }
+
+        return JsonResponse::write($response, ['data' => ['verification_status' => $status]])
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
     private function removeDocuments(array $names): void
     {
         foreach ($names as $name) {

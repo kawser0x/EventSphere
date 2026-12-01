@@ -12,6 +12,7 @@ return static function (array $settings): App {
 
     $routes = require __DIR__ . '/routes.php';
     $routes($app, $settings);
+    $app->addBodyParsingMiddleware();
     $app->addRoutingMiddleware();
 
     $errorHandler = $app->addErrorMiddleware(false, true, false)->getDefaultErrorHandler();

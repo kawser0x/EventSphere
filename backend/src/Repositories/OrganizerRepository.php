@@ -119,6 +119,50 @@ final class OrganizerRepository
         return $document === false ? null : $document;
     }
 
+    public function reviewQueue(string $status, int $page): array
+    {
+        $pageSize = 8;
+        $where = ' WHERE user_id IS NOT NULL AND submitted_at IS NOT NULL AND verification_status = ?';
+        $count = $this->connection->prepare('SELECT COUNT(*) FROM organizer_profiles' . $where);
+        $count->execute([$status]);
+        $total = (int) $count->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $pageSize));
+        $page = min($page, $totalPages);
+
+        $query = $this->connection->prepare(
+            'SELECT ' . self::FIELDS . ' FROM organizer_profiles' . $where
+                . ' ORDER BY submitted_at DESC, id DESC LIMIT ? OFFSET ?',
+        );
+        $query->bindValue(1, $status);
+        $query->bindValue(2, $pageSize, PDO::PARAM_INT);
+        $query->bindValue(3, ($page - 1) * $pageSize, PDO::PARAM_INT);
+        $query->execute();
+        $profiles = $query->fetchAll();
+        $documents = $this->documentsFor(array_column($profiles, 'id'));
+
+        return [
+            'data' => array_map(
+                fn (array $profile): array => $this->formatProfile($profile) + ['documents' => $documents[$profile['id']] ?? []],
+                $profiles,
+            ),
+            'meta' => ['page' => $page, 'per_page' => $pageSize, 'total' => $total, 'total_pages' => $totalPages],
+        ];
+    }
+
+    public function review(string $id, string $documentId, string $reviewer, string $status, ?string $reason): bool
+    {
+        // Include a document from this submission so a stale review cannot decide a resubmission.
+        $update = $this->connection->prepare(<<<'SQL'
+            UPDATE organizer_profiles
+            SET verification_status = ?, reviewed_by = ?, reviewed_at = UTC_TIMESTAMP(3), rejection_reason = ?
+            WHERE id = ? AND user_id IS NOT NULL AND submitted_at IS NOT NULL AND verification_status = 'pending'
+                AND EXISTS (SELECT 1 FROM organizer_documents WHERE id = ? AND organizer_id = organizer_profiles.id)
+            SQL);
+        $update->execute([$status, $reviewer, $reason, $id, $documentId]);
+
+        return $update->rowCount() === 1;
+    }
+
     private function documentsFor(array $ids): array
     {
         if ($ids === []) {

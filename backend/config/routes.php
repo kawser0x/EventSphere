@@ -60,6 +60,12 @@ return static function (App $app, array $settings): void {
     $app->get('/api/v1/organizer/documents/{id:[1-9][0-9]{0,19}}/url', [$organizers, 'documentUrl'])->add($authenticate);
     $app->get('/api/v1/files/{token:[a-f0-9.]+}', [$organizers, 'downloadDocument'])->add($authenticate);
 
+    $adminRole = new RequireRole('admin');
+    $app->get('/api/v1/admin/organizers', [$organizers, 'reviewQueue'])
+        ->add($adminRole)->add($authenticate);
+    $app->patch('/api/v1/admin/organizers/{id:[1-9][0-9]{0,19}}/status', [$organizers, 'review'])
+        ->add($adminRole)->add($authenticate);
+
     $app->get('/api/v1/admin/stats', static function (
         ServerRequestInterface $request,
         ResponseInterface $response,
@@ -72,5 +78,5 @@ return static function (App $app, array $settings): void {
             SQL)->fetch();
 
         return JsonResponse::write($response, ['data' => array_map('intval', $counts)]);
-    })->add(new RequireRole('admin'))->add($authenticate);
+    })->add($adminRole)->add($authenticate);
 };
