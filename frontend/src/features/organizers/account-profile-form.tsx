@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
+import { organizerFieldClass, organizerSaveClass } from "./form-styles";
 
 export function AccountProfileForm({ account }: { account: { name: string; email: string } }) {
   const router = useRouter();
@@ -46,7 +47,7 @@ export function AccountProfileForm({ account }: { account: { name: string; email
             maxLength={120}
             value={name}
             onChange={(event) => { setName(event.target.value); setSaved(false); }}
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm"
+            className={organizerFieldClass}
           />
         </label>
         <dl className="text-sm">
@@ -56,7 +57,7 @@ export function AccountProfileForm({ account }: { account: { name: string; email
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {saved && <p role="status" className="text-sm font-medium text-forest">Account profile saved.</p>}
         <div>
-          <button className="rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-white enabled:hover:bg-deep-forest disabled:opacity-60">
+          <button className={organizerSaveClass}>
             {busy ? "Saving…" : "Save account profile"}
           </button>
         </div>

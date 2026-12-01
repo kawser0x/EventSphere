@@ -54,8 +54,8 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
 
 export function OrganizerApplicationSection({ result, apiBase }: { result: ApplicationResponse | null; apiBase: string }) {
   return (
-    <section id="verification" aria-labelledby="organizer-application" className="scroll-mt-24 rounded-[1.35rem] border border-line bg-white p-5 sm:p-6">
-      <h2 id="organizer-application" className="text-xl font-semibold">Organizer verification</h2>
+    <section id="verification" tabIndex={-1} aria-labelledby="organizer-application" className="min-w-0 scroll-mt-24 rounded-2xl border border-line bg-white p-5 shadow-sm shadow-forest/5 sm:p-6">
+      <h2 id="organizer-application" className="text-lg font-semibold tracking-tight">Verification details</h2>
       {!result ? (
         <p role="alert" className="mt-3 text-sm text-red-700">We couldn’t load your application. Refresh the page to try again.</p>
       ) : (

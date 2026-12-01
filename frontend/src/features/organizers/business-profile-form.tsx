@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { eventCategories } from "@/features/events/catalog";
 import type { OrganizerApplication } from "./application";
+import { organizerFieldClass, organizerSaveClass } from "./form-styles";
 import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
-
-const inputStyle = "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm";
 
 export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerApplication; apiBase: string }) {
   const router = useRouter();
@@ -69,13 +68,13 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5 text-sm">
           <label htmlFor="business-profile-phone" className="font-medium">Business phone</label>
-          <input id="business-profile-phone" type="tel" autoComplete="tel" maxLength={24} required className={inputStyle}
+          <input id="business-profile-phone" type="tel" autoComplete="tel" maxLength={24} required className={organizerFieldClass}
             value={details.phone} onChange={(event) => edit("phone", event.target.value)} {...fieldAccessibility("phone")} />
           {fieldError("phone")}
         </div>
         <div className="grid gap-1.5 text-sm">
           <label htmlFor="business-profile-category" className="font-medium">Event specialty</label>
-          <select id="business-profile-category" required className={inputStyle} value={details.category_specialization}
+          <select id="business-profile-category" required className={organizerFieldClass} value={details.category_specialization}
             onChange={(event) => edit("category_specialization", event.target.value)} {...fieldAccessibility("category_specialization")}>
             <option value="">Select a category</option>
             {eventCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -84,14 +83,14 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
         </div>
         <div className="grid gap-1.5 text-sm sm:col-span-2">
           <label htmlFor="business-profile-bio" className="font-medium">About your business</label>
-          <textarea id="business-profile-bio" rows={4} maxLength={600} className={inputStyle}
+          <textarea id="business-profile-bio" rows={4} maxLength={600} className={organizerFieldClass}
             value={details.bio} onChange={(event) => edit("bio", event.target.value)} {...fieldAccessibility("bio")} />
           {fieldError("bio")}
         </div>
         {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error.message}</p>}
         {saved && <p role="status" className="text-sm font-medium text-forest sm:col-span-2">Business profile saved.</p>}
         <div className="sm:col-span-2">
-          <button className="rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-white enabled:hover:bg-deep-forest disabled:opacity-60">
+          <button className={organizerSaveClass}>
             {busy ? "Saving…" : "Save business profile"}
           </button>
         </div>
