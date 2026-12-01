@@ -3,6 +3,7 @@ import { categoryName, formatEventDate } from "@/features/events/catalog";
 import { fetchAccountData } from "@/lib/api-profile";
 import { apiUrl } from "@/lib/api-url";
 import {
+  applicationStatusStyles,
   applicationStatuses,
   type ApplicationResponse,
   type ApplicationStatus,
@@ -14,7 +15,7 @@ import { DocumentDownloads } from "./document-downloads";
 import { ReviewForm } from "./review-form";
 
 function ApplicationSummary({ application, apiBase }: { application: OrganizerApplication; apiBase: string }) {
-  const status = applicationStatuses[application.verification_status];
+  const status = application.verification_status;
   const details = [
     ["District", application.district],
     ["Category", application.category_specialization && categoryName(application.category_specialization)],
@@ -28,7 +29,9 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="break-words text-xl font-semibold">{application.business_name}</h3>
-        <span className="rounded-full border border-line px-3 py-1 text-xs font-semibold">{status}</span>
+        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${applicationStatusStyles[status]}`}>
+          {applicationStatuses[status]}
+        </span>
       </div>
       <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
         {details.map(([label, value]) => value && (
@@ -49,13 +52,10 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
   );
 }
 
-export async function OrganizerApplicationSection() {
-  const result = await fetchAccountData<ApplicationResponse>("organizer/application").catch(() => null);
-  const apiBase = apiUrl("").href;
-
+export function OrganizerApplicationSection({ result, apiBase }: { result: ApplicationResponse | null; apiBase: string }) {
   return (
-    <section aria-labelledby="organizer-application" className="mt-8 max-w-3xl rounded-[1.35rem] border border-line bg-white p-5 sm:p-6">
-      <h2 id="organizer-application" className="text-2xl font-semibold">Organizer verification</h2>
+    <section id="verification" aria-labelledby="organizer-application" className="scroll-mt-24 rounded-[1.35rem] border border-line bg-white p-5 sm:p-6">
+      <h2 id="organizer-application" className="text-xl font-semibold">Organizer verification</h2>
       {!result ? (
         <p role="alert" className="mt-3 text-sm text-red-700">We couldn’t load your application. Refresh the page to try again.</p>
       ) : (

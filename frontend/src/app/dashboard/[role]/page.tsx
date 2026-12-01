@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SignOutButton } from "@/features/auth/sign-out-button";
-import { OrganizerApplicationSection, OrganizerReviewSection } from "@/features/organizers/dashboard";
+import { OrganizerReviewSection } from "@/features/organizers/dashboard";
+import { OrganizerDashboard } from "@/features/organizers/organizer-dashboard";
 import { getApiProfile } from "@/lib/api-profile";
 import { dashboardNames, isAccountRole, requireDashboardSession } from "@/lib/auth-session";
 
@@ -17,6 +18,7 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
 
   if (!isAccountRole(requestedRole)) notFound();
   if (requestedRole !== role) redirect(`/dashboard/${role}`);
+  if (role === "organizer") return <OrganizerDashboard account={session.user} />;
 
   const profile = await getApiProfile().catch(() => session.user);
 
@@ -28,7 +30,6 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
         <p className="mt-1 break-words text-sm text-moss">{profile.email}</p>
         <div className="mt-5"><SignOutButton /></div>
       </section>
-      {role === "organizer" && <OrganizerApplicationSection />}
       {role === "admin" && <OrganizerReviewSection filters={await searchParams} />}
     </div>
   );

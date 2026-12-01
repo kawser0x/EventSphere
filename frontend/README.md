@@ -18,6 +18,8 @@ The Register and Sign in pages both offer Google sign-in. To enable it, set `GOO
 
 Organizers submit business details and at least one proof document from `/dashboard/organizer`. Admins can download the proof and approve or reject submissions at `/dashboard/admin`. The organizer receives the decision in their dashboard and can replace their documents and resubmit after a rejection. Set up [private document storage](../backend/README.md#organizer-documents) before using these forms.
 
+The Organizer Dashboard shows listing counts and up to five recent listings belonging to the signed-in organizer. Organizers can change their account display name. After verification is approved, they can also edit their business phone, event specialty, and description. The approved verification record includes the business name, district, address, and documents.
+
 First, run the development server:
 
 ```bash
