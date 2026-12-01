@@ -9,7 +9,7 @@ use Throwable;
 
 final class OrganizerRepository
 {
-    private const FIELDS = 'id, business_name, phone, district, address, category_specialization,
+    private const FIELDS = 'id, business_name, phone, district, address, category_specialization, bio,
         verification_status, submitted_at, reviewed_at, rejection_reason';
 
     public function __construct(private readonly PDO $connection)
@@ -99,6 +99,27 @@ final class OrganizerRepository
             }
             throw $error;
         }
+    }
+
+    public function updateProfile(string $userId, array $fields): ?array
+    {
+        $assignments = [];
+        $values = [];
+        foreach (['phone', 'category_specialization', 'bio'] as $column) {
+            if (array_key_exists($column, $fields)) {
+                $assignments[] = "$column = ?";
+                $values[] = $fields[$column];
+            }
+        }
+
+        $update = $this->connection->prepare(
+            'UPDATE organizer_profiles SET ' . implode(', ', $assignments)
+                . " WHERE user_id = ? AND verification_status = 'approved'",
+        );
+        $update->execute([...$values, $userId]);
+        $profile = $this->application($userId);
+
+        return ($profile['verification_status'] ?? null) === 'approved' ? $profile : null;
     }
 
     public function accessibleDocument(string $id, array $user): ?array

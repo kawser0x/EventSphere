@@ -93,6 +93,33 @@ final class EventRepository
         return $row === false ? null : $this->eventData($row);
     }
 
+    public function organizerOverview(string $userId): array
+    {
+        $owned = ' FROM events e JOIN organizer_profiles o ON e.organizer_id = o.id WHERE o.user_id = ?';
+        $visible = "e.status = 'approved' AND o.verification_status = 'approved'";
+        $count = $this->connection->prepare(
+            "SELECT COUNT(*) AS total, COALESCE(SUM($visible), 0) AS published,
+                COALESCE(SUM(e.status = 'pending'), 0) AS pending" . $owned,
+        );
+        $count->execute([$userId]);
+        $counts = array_map('intval', $count->fetch());
+
+        $recent = $this->connection->prepare(
+            "SELECT e.id, e.slug, e.title, e.event_date, e.status, ($visible) AS is_public" . $owned
+                . ' ORDER BY e.created_at DESC, e.id DESC LIMIT 5',
+        );
+        $recent->execute([$userId]);
+        $events = $recent->fetchAll();
+        foreach ($events as &$event) {
+            $event['id'] = (string) $event['id'];
+            $event['is_public'] = (bool) $event['is_public'];
+            $event['event_date'] = $this->marketDate($event['event_date']);
+        }
+        unset($event);
+
+        return ['counts' => $counts, 'recent_events' => $events];
+    }
+
     private function contains(string $value): string
     {
         return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -103,13 +130,18 @@ final class EventRepository
         $row['id'] = (string) $row['id'];
         $row['capacity'] = (int) $row['capacity'];
         $row['is_featured'] = (bool) $row['is_featured'];
-        $row['event_date'] = (new DateTimeImmutable($row['event_date'], new DateTimeZone('UTC')))
-            ->setTimezone(new DateTimeZone(Market::TIME_ZONE))
-            ->format(DATE_ATOM);
+        $row['event_date'] = $this->marketDate($row['event_date']);
         $row['country_code'] = Market::COUNTRY_CODE;
         $row['currency'] = Market::CURRENCY;
         $row['time_zone'] = Market::TIME_ZONE;
 
         return $row;
+    }
+
+    private function marketDate(string $utcDate): string
+    {
+        return (new DateTimeImmutable($utcDate, new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone(Market::TIME_ZONE))
+            ->format(DATE_ATOM);
     }
 }

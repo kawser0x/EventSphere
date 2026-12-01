@@ -8,6 +8,7 @@ use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
 use EventSphere\OrganizerDocumentStorage;
+use EventSphere\Repositories\EventRepository;
 use EventSphere\Repositories\OrganizerRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -17,6 +18,10 @@ use Throwable;
 
 final class OrganizerController
 {
+    private const APPLICATION_LIMITS = [
+        'business_name' => 140, 'phone' => 24, 'district' => 64, 'address' => 250, 'category_specialization' => 16,
+    ];
+
     public function __construct(
         private readonly array $database,
         private readonly OrganizerDocumentStorage $storage,
@@ -34,27 +39,7 @@ final class OrganizerController
 
         $user = $request->getAttribute('auth.user');
         $body = (array) $request->getParsedBody();
-        $fields = [];
-        $errors = [];
-        foreach (['business_name' => 140, 'phone' => 24, 'district' => 64, 'address' => 250, 'category_specialization' => 16] as $field => $limit) {
-            $value = $body[$field] ?? null;
-            if (!is_string($value) || trim($value) === '' || !mb_check_encoding($value, 'UTF-8')
-                || mb_strlen(trim($value), 'UTF-8') > $limit || preg_match('/[\x00-\x1F\x7F]/', $value)) {
-                $errors[$field] = sprintf('Enter text with 1 to %d characters.', $limit);
-                continue;
-            }
-            $fields[$field] = trim($value);
-        }
-
-        if (isset($fields['phone']) && !preg_match('/\A(?:\+880|880|0)\d{8,10}\z/', str_replace([' ', '-'], '', $fields['phone']))) {
-            $errors['phone'] = 'Enter a Bangladesh phone number, such as 01712345678 or +8801712345678.';
-        }
-        if (isset($fields['district']) && !in_array($fields['district'], Market::DISTRICTS, true)) {
-            $errors['district'] = 'Choose a district in Bangladesh.';
-        }
-        if (isset($fields['category_specialization']) && !in_array($fields['category_specialization'], Market::EVENT_CATEGORIES, true)) {
-            $errors['category_specialization'] = 'Choose a supported event category.';
-        }
+        [$fields, $errors] = $this->validateBusinessFields($body, self::APPLICATION_LIMITS);
 
         $uploads = $request->getUploadedFiles()['documents'] ?? [];
         $documents = [];
@@ -230,6 +215,81 @@ final class OrganizerController
             'meta' => ['districts' => Market::DISTRICTS],
         ])
             ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    public function updateProfile(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $mediaType = strtolower(trim(explode(';', $request->getHeaderLine('Content-Type'), 2)[0]));
+        if ($mediaType !== 'application/json') {
+            return $this->error($response, 415, 'unsupported_media_type', 'Send profile changes as JSON.');
+        }
+
+        $body = (array) $request->getParsedBody();
+        $editable = ['phone' => true, 'category_specialization' => true, 'bio' => true];
+        if ($body === [] || array_diff_key($body, $editable) !== []) {
+            return $this->error($response, 422, 'invalid_profile_fields', 'Provide a phone number, event category, or business description.');
+        }
+
+        $limits = array_intersect_key(self::APPLICATION_LIMITS, $editable, $body);
+        [$fields, $errors] = $this->validateBusinessFields($body, $limits);
+        if (array_key_exists('bio', $body)) {
+            $bio = $body['bio'];
+            if ($bio !== null && (!is_string($bio) || !mb_check_encoding($bio, 'UTF-8')
+                || mb_strlen(trim($bio), 'UTF-8') > 600 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $bio))) {
+                $errors['bio'] = 'Enter a business description with up to 600 characters.';
+            } else {
+                $bio = trim($bio ?? '');
+                $fields['bio'] = $bio === '' ? null : $bio;
+            }
+        }
+        if ($errors !== []) {
+            return $this->error($response, 422, 'validation_error', 'Check the highlighted profile fields.', $errors);
+        }
+
+        $user = $request->getAttribute('auth.user');
+        $profile = $this->repository()->updateProfile($user['id'], $fields);
+        if ($profile === null) {
+            return $this->error($response, 409, 'profile_not_approved', 'An approved application is required to edit these profile details.');
+        }
+
+        return JsonResponse::write($response, ['data' => $profile])
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    public function dashboard(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $user = $request->getAttribute('auth.user');
+        $events = new EventRepository(Database::connect($this->database));
+
+        return JsonResponse::write($response, ['data' => $events->organizerOverview($user['id'])])
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    private function validateBusinessFields(array $body, array $limits): array
+    {
+        $fields = [];
+        $errors = [];
+        foreach ($limits as $field => $limit) {
+            $value = $body[$field] ?? null;
+            if (!is_string($value) || trim($value) === '' || !mb_check_encoding($value, 'UTF-8')
+                || mb_strlen(trim($value), 'UTF-8') > $limit || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                $errors[$field] = sprintf('Enter text with 1 to %d characters.', $limit);
+                continue;
+            }
+            $fields[$field] = trim($value);
+        }
+
+        if (isset($fields['phone']) && !preg_match('/\A(?:\+880|880|0)\d{8,10}\z/', str_replace([' ', '-'], '', $fields['phone']))) {
+            $errors['phone'] = 'Enter a Bangladesh phone number, such as 01712345678 or +8801712345678.';
+        }
+        if (isset($fields['district']) && !in_array($fields['district'], Market::DISTRICTS, true)) {
+            $errors['district'] = 'Choose a district in Bangladesh.';
+        }
+        if (isset($fields['category_specialization']) && !in_array($fields['category_specialization'], Market::EVENT_CATEGORIES, true)) {
+            $errors['category_specialization'] = 'Choose a supported event category.';
+        }
+
+        return [$fields, $errors];
     }
 
     private function repository(): OrganizerRepository

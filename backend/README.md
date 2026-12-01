@@ -41,6 +41,8 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | `GET /api/v1/admin/stats` | Active admin session. Returns counts of registered users and pending events and organizers. |
 | `GET /api/v1/organizer/application` | Organizer. Returns the current application, its document metadata, and the district options. |
 | `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
+| `PATCH /api/v1/organizer/profile` | Approved organizer. Accepts JSON with any of `phone`, `category_specialization`, and `bio` (up to 600 characters). Send an empty string or `null` to clear the bio. |
+| `GET /api/v1/organizer/dashboard` | Organizer. Returns their listing counts and up to five recent listings. |
 | `GET /api/v1/organizer/documents/{id}/url` | Document owner or admin. Issues a private download path valid for two minutes. |
 | `GET /api/v1/files/{token}` | The same authenticated user who requested the path. Downloads the document as an attachment. |
 | `GET /api/v1/admin/organizers` | Admin. Lists submitted applications by `status` (default `pending`) and `page`. |

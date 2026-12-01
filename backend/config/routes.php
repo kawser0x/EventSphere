@@ -57,6 +57,10 @@ return static function (App $app, array $settings): void {
         ->add($organizerRole)->add($authenticate);
     $app->post('/api/v1/organizer/application', [$organizers, 'submit'])
         ->add($organizerRole)->add($authenticate);
+    $app->patch('/api/v1/organizer/profile', [$organizers, 'updateProfile'])
+        ->add($organizerRole)->add($authenticate);
+    $app->get('/api/v1/organizer/dashboard', [$organizers, 'dashboard'])
+        ->add($organizerRole)->add($authenticate);
     $app->get('/api/v1/organizer/documents/{id:[1-9][0-9]{0,19}}/url', [$organizers, 'documentUrl'])->add($authenticate);
     $app->get('/api/v1/files/{token:[a-f0-9.]+}', [$organizers, 'downloadDocument'])->add($authenticate);
 
