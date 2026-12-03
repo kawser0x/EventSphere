@@ -20,6 +20,12 @@ Organizers submit business details and at least one proof document from `/dashbo
 
 The Organizer Dashboard shows listing counts and up to five recent listings belonging to the signed-in organizer. Organizers can change their account display name. After verification is approved, they can also edit their business phone, event specialty, and description. The approved verification record includes the business name, district, address, and documents.
 
+## Listing publication
+
+An approved organizer can open **Manage listings** in their dashboard to create and edit listings, upload a cover image, or cancel a listing. Dates in the form use Dhaka time. After creating a listing, add a cover from its management page.
+
+Admins review submissions from **Listing reviews** in their dashboard. Approval publishes the listing to Explore. A rejected listing shows the review feedback to its owner, and a new edit or cover upload sends it back to review.
+
 First, run the development server:
 
 ```bash

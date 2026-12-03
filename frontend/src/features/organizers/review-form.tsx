@@ -5,8 +5,8 @@ import { useState, useTransition, type FormEvent } from "react";
 import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
 
 export function ReviewForm({
-  apiBase, applicationId, documentId,
-}: { apiBase: string; applicationId: string; documentId: string }) {
+  apiBase, path, expected,
+}: { apiBase: string; path: string; expected: { document_id: string } | { revision: number } }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -20,10 +20,10 @@ export function ReviewForm({
     setError("");
     startTransition(async () => {
       try {
-        await requestOrganizerApi(apiBase, `admin/organizers/${applicationId}/status`, {
+        await requestOrganizerApi(apiBase, path, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status, document_id: documentId, reason }),
+          body: JSON.stringify({ status, ...expected, reason }),
         });
         router.refresh();
       } catch (failure) {

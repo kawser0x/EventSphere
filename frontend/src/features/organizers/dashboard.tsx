@@ -114,8 +114,8 @@ export async function OrganizerReviewSection({ filters }: { filters: Record<stri
             {status === "pending" && application.documents[0] && (
               <ReviewForm
                 key={application.documents[0].id}
-                applicationId={application.id}
-                documentId={application.documents[0].id}
+                path={`admin/organizers/${application.id}/status`}
+                expected={{ document_id: application.documents[0].id }}
                 apiBase={apiBase}
               />
             )}

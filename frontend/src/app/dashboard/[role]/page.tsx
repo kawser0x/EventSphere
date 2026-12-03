@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { OrganizerReviewSection } from "@/features/organizers/dashboard";
@@ -30,7 +31,14 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
         <p className="mt-1 break-words text-sm text-moss">{profile.email}</p>
         <div className="mt-5"><SignOutButton /></div>
       </section>
-      {role === "admin" && <OrganizerReviewSection filters={await searchParams} />}
+      {role === "admin" && (
+        <>
+          <Link href="/dashboard/admin/events" className="mt-6 inline-flex rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
+            Listing reviews
+          </Link>
+          <OrganizerReviewSection filters={await searchParams} />
+        </>
+      )}
     </div>
   );
 }
