@@ -68,6 +68,12 @@ export default async function BookingsPage({ params, searchParams }: PageProps<"
                   {role !== "user" && <div><dt className="text-moss">Customer</dt><dd className="mt-1 wrap-anywhere font-medium">{booking.customer_name}</dd></div>}
                 </dl>
                 {role === "user" && booking.can_cancel && <BookingAction apiBase={apiBase} id={booking.id} action="cancel" />}
+                {role === "user" && booking.status === "completed" && (
+                  <Link href={`/dashboard/user/bookings/${booking.id}/review`}
+                    className="mt-4 inline-flex rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:border-forest/50">
+                    Review booking
+                  </Link>
+                )}
                 {role === "organizer" && booking.can_complete && <BookingAction apiBase={apiBase} id={booking.id} action="complete" />}
               </article>
             );

@@ -13,6 +13,7 @@ import {
 } from "@/features/events/catalog";
 import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
 import { organizerSaveClass } from "@/features/organizers/form-styles";
+import { getPublicReviews, PublicReviewSection } from "@/features/reviews/public-reviews";
 import { apiUrl } from "@/lib/api-url";
 import { getSession } from "@/lib/auth-session";
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[id]">): P
   return event ? { title: `${event.title} | EventSphere`, description: event.description } : {};
 }
 
-export default async function EventPage({ params }: PageProps<"/events/[id]">) {
+export default async function EventPage({ params, searchParams }: PageProps<"/events/[id]">) {
   const { id } = await params;
   const event = await getEvent(id).catch(() => undefined);
 
@@ -39,9 +40,12 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
   if (!event) notFound();
 
   const ticketed = event.type === "ticketed";
-  const [inventory, session] = await Promise.all([
+  const { reviewPage } = await searchParams;
+  const page = typeof reviewPage === "string" && /^[1-9][0-9]{0,8}$/.test(reviewPage) ? reviewPage : "1";
+  const [inventory, session, reviews] = await Promise.all([
     getAvailability(event.id).catch(() => null),
     getSession().catch(() => null),
+    getPublicReviews(event.id, page).catch(() => null),
   ]);
   const customer = session && (session.user.role ?? "user") === "user";
   const serviceFrom = inventory?.earliest_date ? `${inventory.earliest_date}T00:00:00+06:00` : event.date;
@@ -80,6 +84,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
             <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About the event</h2>
             <p className="mt-3 max-w-[65ch] whitespace-pre-wrap wrap-anywhere leading-relaxed text-moss">{event.description}</p>
           </section>
+          <PublicReviewSection reviews={reviews} slug={event.slug} />
         </article>
 
         <aside aria-labelledby="details-title" className="rounded-[1.65rem] border border-line bg-white p-6 sm:p-7 lg:sticky lg:top-28">
