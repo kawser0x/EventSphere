@@ -24,12 +24,18 @@ export function EventCard({ event }: { event: CatalogEvent }) {
         </div>
         <div className="flex grow flex-col px-5 pb-5 pt-4 sm:px-6">
           <p className="text-xs font-semibold text-moss">
-            <time dateTime={event.date}>{formatEventDate(event.date)}</time>
+            <time dateTime={event.date}>{event.type === "service" ? "From " : ""}{formatEventDate(event.date)}</time>
             <span aria-hidden="true" className="mx-2">·</span>
             {event.type === "ticketed" ? "Ticketed event" : "Service package"}
           </p>
-          <h3 className="mt-2 text-xl font-semibold leading-snug tracking-tight sm:text-2xl">{event.title}</h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-moss">{event.venue} · {event.location}</p>
+          <h3 className="mt-2 wrap-anywhere text-xl font-semibold leading-snug tracking-tight sm:text-2xl">{event.title}</h3>
+          <p className="mt-1.5 wrap-anywhere text-sm leading-relaxed text-moss">{event.venue} · {event.location}</p>
+          {typeof event.organizerRating === "number" && (
+            <p className="mt-2 text-xs font-medium text-moss">
+              <span aria-hidden="true" className="text-amber-700">★ </span>
+              Organizer rated {event.organizerRating.toFixed(1)} / 5 ({event.organizerReviewCount})
+            </p>
+          )}
           <div className="mt-auto flex items-center justify-between gap-4 pt-5">
             <p className="text-lg font-semibold tracking-tight">
               {formatEventPrice(event.price)}
