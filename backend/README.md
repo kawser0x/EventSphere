@@ -43,12 +43,20 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
 | `PATCH /api/v1/organizer/profile` | Approved organizer. Accepts JSON with any of `phone`, `category_specialization`, and `bio` (up to 600 characters). Send an empty string or `null` to clear the bio. |
 | `GET /api/v1/organizer/dashboard` | Organizer. Returns their listing counts and up to five recent listings. |
+| `GET /api/v1/organizer/events` | Organizer. Lists only their listings with `page` pagination, district choices, and verification eligibility. |
+| `GET /api/v1/organizer/events/{id}` | Listing owner. Returns the listing and its current `revision`. |
+| `POST /api/v1/organizer/events` | Approved organizer. Creates a pending listing. Send its title, description, category, type, `event_date` as `YYYY-MM-DDTHH:mm` in Dhaka time, venue, district, location, BDT price as a decimal string, and capacity. |
+| `PATCH /api/v1/organizer/events/{id}` | Approved owner. Sends the full listing fields and current `revision`. An edit sends the listing back to review and keeps its slug. |
+| `DELETE /api/v1/organizer/events/{id}` | Approved owner. Sends JSON with the current `revision` and marks the listing cancelled. |
+| `GET /api/v1/admin/events` | Admin. Lists organizer submissions by `status` and `page`. Defaults to pending. |
+| `PATCH /api/v1/admin/events/{id}/status` | Admin. Sends `revision` and `status` of `approved` or `rejected`. Rejection requires a `reason` of up to 500 characters. |
 | `GET /api/v1/organizer/documents/{id}/url` | Document owner or admin. Issues a private download path valid for two minutes. |
 | `GET /api/v1/files/{token}` | The same authenticated user who requested the path. Downloads the document as an attachment. |
 | `GET /api/v1/admin/organizers` | Admin. Lists submitted applications by `status` (default `pending`) and `page`. |
 | `PATCH /api/v1/admin/organizers/{id}/status` | Admin. Send JSON with `status` (`approved` or `rejected`) and a `document_id` from the pending submission. Rejection requires a `reason` up to 500 characters. A decision on a stale submission returns `409`. |
 
 Invalid or revoked sessions return `401`. Banned accounts and insufficient roles return `403`.
+Listing updates, cancellations, and decisions on an older revision return `409`. Completed and cancelled listings are read-only.
 
 ## Organizer documents
 

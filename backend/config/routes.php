@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use EventSphere\Auth\JwtVerifier;
 use EventSphere\Controllers\EventController;
+use EventSphere\Controllers\EventManagementController;
 use EventSphere\Controllers\OrganizerController;
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
@@ -53,6 +54,13 @@ return static function (App $app, array $settings): void {
         new OrganizerDocumentStorage($documents['path'], $documents['secret']),
     );
     $organizerRole = new RequireRole('organizer');
+    $management = new EventManagementController($settings['database']);
+    $eventId = '{id:[1-9][0-9]{0,19}}';
+    $app->get('/api/v1/organizer/events', [$management, 'listOwned'])->add($organizerRole)->add($authenticate);
+    $app->post('/api/v1/organizer/events', [$management, 'create'])->add($organizerRole)->add($authenticate);
+    $app->get('/api/v1/organizer/events/' . $eventId, [$management, 'showOwned'])->add($organizerRole)->add($authenticate);
+    $app->patch('/api/v1/organizer/events/' . $eventId, [$management, 'update'])->add($organizerRole)->add($authenticate);
+    $app->delete('/api/v1/organizer/events/' . $eventId, [$management, 'cancel'])->add($organizerRole)->add($authenticate);
     $app->get('/api/v1/organizer/application', [$organizers, 'application'])
         ->add($organizerRole)->add($authenticate);
     $app->post('/api/v1/organizer/application', [$organizers, 'submit'])
@@ -65,6 +73,8 @@ return static function (App $app, array $settings): void {
     $app->get('/api/v1/files/{token:[a-f0-9.]+}', [$organizers, 'downloadDocument'])->add($authenticate);
 
     $adminRole = new RequireRole('admin');
+    $app->get('/api/v1/admin/events', [$management, 'reviewQueue'])->add($adminRole)->add($authenticate);
+    $app->patch('/api/v1/admin/events/' . $eventId . '/status', [$management, 'review'])->add($adminRole)->add($authenticate);
     $app->get('/api/v1/admin/organizers', [$organizers, 'reviewQueue'])
         ->add($adminRole)->add($authenticate);
     $app->patch('/api/v1/admin/organizers/{id:[1-9][0-9]{0,19}}/status', [$organizers, 'review'])

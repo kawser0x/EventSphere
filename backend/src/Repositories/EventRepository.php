@@ -11,7 +11,7 @@ use PDO;
 
 final class EventRepository
 {
-    private const FIELDS = 'e.id, e.slug, e.title, e.description, e.category, e.type, e.event_date,
+    public const FIELDS = 'e.id, e.slug, e.title, e.description, e.category, e.type, e.event_date,
         e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, o.business_name AS organizer_name';
 
     private const PUBLIC_CATALOG = " FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id
@@ -72,7 +72,7 @@ final class EventRepository
             $results->bindValue('limit', $perPage, PDO::PARAM_INT);
             $results->bindValue('offset', $offset, PDO::PARAM_INT);
             $results->execute();
-            $data = array_map($this->eventData(...), $results->fetchAll());
+            $data = array_map(self::eventData(...), $results->fetchAll());
         }
 
         return ['data' => $data, 'meta' => [
@@ -90,7 +90,7 @@ final class EventRepository
         $result->execute(['id' => $id]);
         $row = $result->fetch();
 
-        return $row === false ? null : $this->eventData($row);
+        return $row === false ? null : self::eventData($row);
     }
 
     public function organizerOverview(string $userId): array
@@ -113,7 +113,7 @@ final class EventRepository
         foreach ($events as &$event) {
             $event['id'] = (string) $event['id'];
             $event['is_public'] = (bool) $event['is_public'];
-            $event['event_date'] = $this->marketDate($event['event_date']);
+            $event['event_date'] = self::marketDate($event['event_date']);
         }
         unset($event);
 
@@ -125,12 +125,12 @@ final class EventRepository
         return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }
 
-    private function eventData(array $row): array
+    public static function eventData(array $row): array
     {
         $row['id'] = (string) $row['id'];
         $row['capacity'] = (int) $row['capacity'];
         $row['is_featured'] = (bool) $row['is_featured'];
-        $row['event_date'] = $this->marketDate($row['event_date']);
+        $row['event_date'] = self::marketDate($row['event_date']);
         $row['country_code'] = Market::COUNTRY_CODE;
         $row['currency'] = Market::CURRENCY;
         $row['time_zone'] = Market::TIME_ZONE;
@@ -138,7 +138,7 @@ final class EventRepository
         return $row;
     }
 
-    private function marketDate(string $utcDate): string
+    private static function marketDate(string $utcDate): string
     {
         return (new DateTimeImmutable($utcDate, new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone(Market::TIME_ZONE))
