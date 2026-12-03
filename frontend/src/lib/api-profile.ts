@@ -28,8 +28,3 @@ export async function fetchAccountData<T>(path: string, params?: URLSearchParams
 
   return response.json() as Promise<T>;
 }
-
-export async function getApiProfile() {
-  const result = await fetchAccountData<{ data: { name: string; email: string } }>("me");
-  return result.data;
-}

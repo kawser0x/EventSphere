@@ -79,7 +79,10 @@ function queueHref(status: ApplicationStatus, page = 1) {
   return `/dashboard/admin?status=${status}&page=${page}`;
 }
 
-export async function OrganizerReviewSection({ filters }: { filters: Record<string, string | string[] | undefined> }) {
+export async function OrganizerReviewSection({ filters, pendingCount }: {
+  filters: Record<string, string | string[] | undefined>;
+  pendingCount?: number;
+}) {
   const status = typeof filters.status === "string" && Object.hasOwn(applicationStatuses, filters.status)
     ? filters.status as ApplicationStatus
     : "pending";
@@ -93,6 +96,7 @@ export async function OrganizerReviewSection({ filters }: { filters: Record<stri
   return (
     <section aria-labelledby="organizer-review" className="mt-8 max-w-4xl">
       <h2 id="organizer-review" className="text-2xl font-semibold">Organizer applications</h2>
+      {pendingCount !== undefined && <p className="mt-1 text-sm text-moss">{pendingCount} awaiting review</p>}
       <nav aria-label="Filter organizer applications" className="mt-4 flex flex-wrap gap-2">
         {(Object.keys(applicationStatuses) as ApplicationStatus[]).map((filter) => (
           <Link
