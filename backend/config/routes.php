@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use EventSphere\Ai\GeminiClient;
 use EventSphere\Auth\JwtVerifier;
 use EventSphere\Controllers\BookingController;
 use EventSphere\Controllers\EventController;
@@ -9,6 +10,7 @@ use EventSphere\Controllers\EventCoverController;
 use EventSphere\Controllers\EventManagementController;
 use EventSphere\Controllers\OrganizerController;
 use EventSphere\Controllers\PublicOrganizerController;
+use EventSphere\Controllers\RecommendationController;
 use EventSphere\Controllers\ReviewController;
 use EventSphere\Controllers\SavedEventController;
 use EventSphere\Database;
@@ -63,6 +65,9 @@ return static function (App $app, array $settings): void {
     })->add($authenticate);
 
     $customerRole = new RequireRole('user');
+    $gemini = new GeminiClient($settings['gemini']['key'], $settings['gemini']['model']);
+    $recommendations = new RecommendationController($settings['database'], $gemini);
+    $app->post('/api/v1/ai/recommendations', [$recommendations, 'find'])->add($customerRole)->add($authenticate);
     $savedEvents = new SavedEventController($settings['database']);
     $app->post('/api/v1/bookings', [$bookings, 'create'])->add($customerRole)->add($authenticate);
     $app->get('/api/v1/bookings/me', [$bookings, 'list'])->add($customerRole)->add($authenticate);

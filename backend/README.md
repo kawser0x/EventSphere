@@ -95,6 +95,14 @@ Each completed booking can be reviewed once. Authors can edit or remove their re
 
 A bookmark is unique to a customer and listing. When a saved listing becomes unavailable, the customer can still remove the bookmark from their list.
 
+### Event recommendations
+
+`POST /api/v1/ai/recommendations` requires an active customer session. Send `date` (`YYYY-MM-DD` in Dhaka), `category`, `group_size`, and `budget` (total BDT). `location` and `preferences` are optional. Ticket budgets cover the whole group. Service budgets cover the flat package price.
+
+Each match contains the published `event`, the `estimated_total`, and a `reason`. `meta.source` is `ai` for Gemini rankings or `catalog` for results ordered by organizer rating. The API returns up to five matches. A valid search uses one of ten requests per customer per UTC clock hour. A `429` response includes `Retry-After` in seconds.
+
+Run the database migrations before using this endpoint. To enable AI ranking, set `GEMINI_API_KEY` in the backend environment and restart the PHP server if it inherits environment values at startup. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. The API sends the search preferences and public listing facts for at most 20 matches to Gemini. Catalog ranking is available immediately and also handles provider errors or invalid ranking responses. [Gemini structured output documentation](https://aistudio.google.com/docs/structured-output)
+
 ## Organizer documents
 
 Set `FILE_SIGNING_SECRET` to a random value of at least 32 characters. For example, generate one with `php -r "echo bin2hex(random_bytes(32));"` and save it in the backend's ignored `.env` file. The API stores PDF, JPEG, and PNG uploads in `storage/private/` by default. Set `PRIVATE_STORAGE_PATH` to a directory outside `public/` if you use a separate private volume. Give the PHP process access and keep the volume outside web server static routes.

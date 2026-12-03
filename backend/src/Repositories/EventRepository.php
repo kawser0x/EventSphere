@@ -62,6 +62,10 @@ final class EventRepository
             $where .= ' AND e.price <= :max_price';
             $params['max_price'] = $filters['max_price'];
         }
+        if (isset($filters['max_ticket_price'])) {
+            $where .= " AND (e.type <> 'ticketed' OR e.price <= :max_ticket_price)";
+            $params['max_ticket_price'] = $filters['max_ticket_price'];
+        }
 
         if (isset($filters['featured'])) {
             $where .= ' AND e.is_featured = 1';
