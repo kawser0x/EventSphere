@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BookingAction } from "@/features/bookings/booking-action";
-import { bookingStatuses, type Booking } from "@/features/bookings/booking";
+import { bookingStatuses, type Booking, type BookingStatus } from "@/features/bookings/booking";
 import { formatEventDate, formatEventPrice, formatEventTime } from "@/features/events/catalog";
 import { ListingPaginationNav } from "@/features/events/listing-pagination";
 import type { ListingPagination } from "@/features/events/management";
+import { organizerFieldClass, organizerSaveClass } from "@/features/organizers/form-styles";
 import { fetchAccountData } from "@/lib/api-profile";
 import { apiUrl } from "@/lib/api-url";
 import { isAccountRole, requireDashboardSession } from "@/lib/auth-session";
@@ -21,11 +22,17 @@ export default async function BookingsPage({ params, searchParams }: PageProps<"
 
   const filters = await searchParams;
   const page = typeof filters.page === "string" && /^[1-9][0-9]{0,8}$/.test(filters.page) ? filters.page : "1";
+  const statusFilter = typeof filters.status === "string" && Object.hasOwn(bookingStatuses, filters.status) ? filters.status as BookingStatus : "";
+  const search = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
+  const paramsForPage = new URLSearchParams({ page });
+  if (statusFilter) paramsForPage.set("status", statusFilter);
+  if (search) paramsForPage.set("q", search);
   const result = await fetchAccountData<{ data: Booking[]; meta: ListingPagination }>(
-    endpoints[role], new URLSearchParams({ page }),
+    endpoints[role], paramsForPage,
   ).catch(() => null);
   const title = role === "user" ? "My bookings" : role === "organizer" ? "Listing bookings" : "All bookings";
   const apiBase = apiUrl("").href;
+  const pagePath = `/dashboard/${role}/bookings`;
 
   return (
     <div className="min-h-[70dvh] bg-[#f2f5ee]">
@@ -35,8 +42,21 @@ export default async function BookingsPage({ params, searchParams }: PageProps<"
           <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
           {role === "user" && <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Explore events</Link>}
         </header>
+        <form action={pagePath} className="mt-5 grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+          <label className="text-sm font-medium">Search bookings
+            <input name="q" type="search" defaultValue={search} maxLength={120} placeholder="Booking number or event title" className={`${organizerFieldClass} mt-1`} />
+          </label>
+          <div>
+            <label htmlFor="booking-status-filter" className="text-sm font-medium">Status</label>
+            <select id="booking-status-filter" name="status" defaultValue={statusFilter} className={`${organizerFieldClass} mt-1`}>
+              <option value="">All statuses</option>
+              {Object.entries(bookingStatuses).map(([value, status]) => <option key={value} value={value}>{status.label}</option>)}
+            </select>
+          </div>
+          <button type="submit" className={`${organizerSaveClass} justify-center`}>Apply filters</button>
+        </form>
         {!result && <p role="alert" className="mt-5 rounded-xl border border-line bg-white p-4 text-sm text-red-700">We couldn’t load bookings. Refresh to try again.</p>}
-        {result?.data.length === 0 && <p className="mt-5 rounded-xl border border-line bg-white p-4 text-sm text-moss">No bookings yet.</p>}
+        {result?.data.length === 0 && <p className="mt-5 rounded-xl border border-line bg-white p-4 text-sm text-moss">{search || statusFilter ? "No bookings match your filters." : "No bookings yet."}</p>}
         <div className="mt-5 space-y-4">
           {result?.data.map((booking) => {
             const status = bookingStatuses[booking.status];
@@ -67,7 +87,9 @@ export default async function BookingsPage({ params, searchParams }: PageProps<"
                   {role !== "organizer" && <div><dt className="text-moss">Organizer</dt><dd className="mt-1 wrap-anywhere font-medium">{booking.organizer_name}</dd></div>}
                   {role !== "user" && <div><dt className="text-moss">Customer</dt><dd className="mt-1 wrap-anywhere font-medium">{booking.customer_name}</dd></div>}
                 </dl>
+                {booking.cancellation_reason && <p className="mt-4 whitespace-pre-wrap wrap-anywhere rounded-lg bg-red-50 p-3 text-sm text-red-800"><strong className="block">Cancellation reason</strong>{booking.cancellation_reason}</p>}
                 {role === "user" && booking.can_cancel && <BookingAction apiBase={apiBase} id={booking.id} action="cancel" />}
+                {role === "admin" && booking.can_cancel && <BookingAction apiBase={apiBase} id={booking.id} action="admin-cancel" />}
                 {role === "user" && booking.status === "completed" && (
                   <Link href={`/dashboard/user/bookings/${booking.id}/review`}
                     className="mt-4 inline-flex rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:border-forest/50">
@@ -79,7 +101,11 @@ export default async function BookingsPage({ params, searchParams }: PageProps<"
             );
           })}
         </div>
-        {result && <ListingPaginationNav pagination={result.meta} href={(number) => `/dashboard/${role}/bookings?page=${number}`} label="Booking pages" />}
+        {result && <ListingPaginationNav pagination={result.meta} href={(number) => {
+          const query = new URLSearchParams(paramsForPage);
+          query.set("page", String(number));
+          return `${pagePath}?${query}`;
+        }} label="Booking pages" />}
       </div>
     </div>
   );

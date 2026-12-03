@@ -15,6 +15,7 @@ export type Booking = {
   is_public: boolean;
   can_cancel: boolean;
   can_complete: boolean;
+  cancellation_reason: string | null;
 };
 
 export type Availability = {
