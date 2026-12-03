@@ -13,6 +13,7 @@ use PDO;
 
 final class BookingRepository
 {
+    public const OCCUPIED = "('confirmed', 'completed')";
     private const FROM = ' FROM bookings b JOIN events e ON e.id = b.event_id
         JOIN organizer_profiles o ON o.id = e.organizer_id';
     private const DETAILS = 'b.id, b.event_id, b.event_title, b.customer_name, b.event_type, b.quantity, b.unit_price,
@@ -186,7 +187,7 @@ final class BookingRepository
         $capacity = (int) $event['capacity'];
         if ($event['type'] === 'ticketed') {
             $query = $this->connection->prepare(
-                "SELECT COALESCE(SUM(quantity), 0) FROM bookings WHERE event_id = ? AND status IN ('confirmed', 'completed')",
+                'SELECT COALESCE(SUM(quantity), 0) FROM bookings WHERE event_id = ? AND status IN ' . self::OCCUPIED,
             );
             $query->execute([$event['id']]);
             $remaining = max(0, $capacity - (int) $query->fetchColumn());
@@ -199,13 +200,13 @@ final class BookingRepository
         }
 
         $dhaka = new DateTimeZone(Market::TIME_ZONE);
-        $earliest = max((new DateTimeImmutable('tomorrow', $dhaka))->format('Y-m-d'), $starts->setTimezone($dhaka)->format('Y-m-d'));
+        $earliest = max(Market::nextServiceDay()->format('Y-m-d'), $starts->setTimezone($dhaka)->format('Y-m-d'));
         if ($date === null || $date < $earliest) {
             return ['starts_at' => null, 'earliest_date' => $earliest, 'available' => null === $date ? null : false, 'remaining' => null];
         }
 
         $query = $this->connection->prepare(
-            "SELECT 1 FROM bookings WHERE event_id = ? AND service_date = ? AND status IN ('confirmed', 'completed') LIMIT 1",
+            'SELECT 1 FROM bookings WHERE event_id = ? AND service_date = ? AND status IN ' . self::OCCUPIED . ' LIMIT 1',
         );
         $query->execute([$event['id'], $date]);
         $free = $query->fetchColumn() === false;

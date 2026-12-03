@@ -12,12 +12,18 @@ use PDO;
 final class EventRepository
 {
     public const FIELDS = 'e.id, e.slug, e.title, e.description, e.category, e.type, e.event_date,
-        e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, e.revision, o.business_name AS organizer_name,
+        e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, e.revision,
+        o.business_name AS organizer_name, o.slug AS organizer_slug,
         CASE WHEN EXISTS (SELECT 1 FROM event_covers cover WHERE cover.event_id = e.id) THEN e.revision END AS cover_revision';
 
     public const PUBLIC_VISIBILITY = "e.status = 'approved' AND o.verification_status = 'approved'";
-    public const PUBLIC_CATALOG = ' FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id WHERE '
-        . self::PUBLIC_VISIBILITY;
+    private const CATALOG_JOIN = ' FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id';
+    public const PUBLIC_CATALOG = self::CATALOG_JOIN . ' WHERE ' . self::PUBLIC_VISIBILITY;
+    public const SORTS = [
+        'date_asc' => 'e.event_date, e.id',
+        'price_asc' => 'e.price, e.event_date, e.id',
+        'rating_desc' => 'stats.average DESC, stats.review_count DESC, e.event_date, e.id',
+    ];
 
     public function __construct(private readonly PDO $connection)
     {
@@ -25,7 +31,10 @@ final class EventRepository
 
     public function paginate(array $filters, int $page, int $perPage): array
     {
-        $where = self::PUBLIC_CATALOG;
+        $sort = $filters['sort'] ?? 'date_asc';
+        $hasRatings = isset($filters['min_rating']) || $sort === 'rating_desc';
+        $ratingsJoin = $hasRatings ? ' LEFT JOIN (' . ReviewRepository::ORGANIZER_RATINGS . ') stats ON stats.organizer_id = o.id' : '';
+        $where = ' WHERE ' . self::PUBLIC_VISIBILITY;
         $params = [];
 
         if (isset($filters['q'])) {
@@ -57,8 +66,19 @@ final class EventRepository
         if (isset($filters['featured'])) {
             $where .= ' AND e.is_featured = 1';
         }
+        if (isset($filters['organizer_id'])) {
+            $where .= ' AND e.organizer_id = :organizer';
+            $params['organizer'] = $filters['organizer_id'];
+        }
+        if (isset($filters['min_rating'])) {
+            $where .= ' AND stats.average >= :min_rating';
+            $params['min_rating'] = $filters['min_rating'];
+        }
 
-        $count = $this->connection->prepare('SELECT COUNT(*)' . $where);
+        $where .= $this->availabilityFilters($filters, $params);
+
+        $count = $this->connection->prepare('SELECT COUNT(*)' . self::CATALOG_JOIN
+            . (isset($filters['min_rating']) ? $ratingsJoin : '') . $where);
         $count->execute($params);
         $total = (int) $count->fetchColumn();
         $offset = ($page - 1) * $perPage;
@@ -66,7 +86,9 @@ final class EventRepository
 
         if ($offset < $total) {
             $results = $this->connection->prepare(
-                'SELECT ' . self::FIELDS . $where . ' ORDER BY e.event_date, e.id LIMIT :limit OFFSET :offset',
+                'SELECT ' . self::FIELDS
+                . ($hasRatings ? ', stats.average AS organizer_rating, COALESCE(stats.review_count, 0) AS organizer_review_count' : '')
+                . self::CATALOG_JOIN . $ratingsJoin . $where . ' ORDER BY ' . self::SORTS[$sort] . ' LIMIT :limit OFFSET :offset',
             );
             foreach ($params as $key => $value) {
                 $results->bindValue($key, $value);
@@ -83,6 +105,40 @@ final class EventRepository
             'total' => $total,
             'total_pages' => (int) ceil($total / $perPage),
         ]];
+    }
+
+    private function availabilityFilters(array $filters, array &$params): string
+    {
+        if (!isset($filters['date_from_utc']) && !isset($filters['date_to_utc']) && !isset($filters['group_size'])) {
+            return '';
+        }
+        $tickets = "e.type = 'ticketed'";
+        $services = "e.type = 'service'";
+        if (isset($filters['date_from_utc'])) {
+            $tickets .= ' AND e.event_date >= :date_from';
+            $params['date_from'] = $filters['date_from_utc'];
+        }
+        if (isset($filters['date_to_utc'])) {
+            $tickets .= ' AND e.event_date < :date_to';
+            $params['date_to'] = $filters['date_to_utc'];
+            // Bookings already enforce the listing's first service day.
+            $services .= ' AND (SELECT COUNT(DISTINCT b.service_date) FROM bookings b
+                   WHERE b.event_id = e.id AND b.service_date BETWEEN :reserved_from AND :reserved_to
+                     AND b.status IN ' . BookingRepository::OCCUPIED . ')
+                 < DATEDIFF(:service_end, GREATEST(:service_start, DATE(DATE_ADD(e.event_date, INTERVAL 6 HOUR)))) + 1';
+            $params['reserved_from'] = $params['service_start'] = $filters['service_start'];
+            $params['reserved_to'] = $params['service_end'] = $filters['service_end'];
+        }
+        $capacity = '';
+        if (isset($filters['group_size'])) {
+            $capacity = ' AND e.capacity >= :group_size';
+            $tickets .= ' AND e.event_date > UTC_TIMESTAMP() AND e.capacity >= :remaining + (
+                SELECT COALESCE(SUM(b.quantity), 0) FROM bookings b WHERE b.event_id = e.id AND b.status IN '
+                . BookingRepository::OCCUPIED . ')';
+            $params['group_size'] = $params['remaining'] = $filters['group_size'];
+        }
+
+        return $capacity . " AND (($tickets) OR ($services))";
     }
 
     public function find(string $id): ?array
@@ -134,6 +190,10 @@ final class EventRepository
         $row['revision'] = (int) $row['revision'];
         $row['cover_revision'] = $row['cover_revision'] === null ? null : (int) $row['cover_revision'];
         $row['is_featured'] = (bool) $row['is_featured'];
+        if (array_key_exists('organizer_rating', $row)) {
+            $row['organizer_rating'] = $row['organizer_rating'] === null ? null : (float) $row['organizer_rating'];
+            $row['organizer_review_count'] = (int) $row['organizer_review_count'];
+        }
         $row['event_date'] = self::marketDate($row['event_date']);
         $row['country_code'] = Market::COUNTRY_CODE;
         $row['currency'] = Market::CURRENCY;

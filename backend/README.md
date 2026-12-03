@@ -22,7 +22,7 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 | Endpoint | Response |
 |---|---|
 | `GET /api/v1/health` | API status and Bangladesh market settings. |
-| `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `featured=1`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
+| `GET /api/v1/events` | Approved events from approved organizers. Supports `q`, `category`, `location`, `max_price`, `date_from`, `date_to`, `group_size`, `min_rating`, `sort`, `featured=1`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
 | `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
 | `GET /api/v1/events/{slug}/cover/{revision}` | Cover image for the current approved revision. |
 | `GET /api/v1/events/{id}/availability` | Ticket inventory or the earliest service date. Use `date=YYYY-MM-DD` to check a service day. |
@@ -31,6 +31,8 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
 
 Event prices are decimal strings in BDT. The database stores event times in UTC, and the API returns ISO 8601 timestamps with the Dhaka offset. A list response includes `data` and `meta` with `page`, `per_page`, `total`, and `total_pages`.
+
+Date filters use inclusive `YYYY-MM-DD` days in Dhaka time. A bounded service search looks for at least one bookable day in the range. Group size checks available tickets or the service guest limit. `min_rating` accepts a whole number from 1 to 5. Sort orders are `date_asc` (default), `price_asc`, and `rating_desc`. Unrated organizers follow rated organizers in rating order.
 
 ## Protected endpoints
 

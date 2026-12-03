@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace EventSphere;
 
+use DateTimeImmutable;
+use DateTimeZone;
+
 final class Market
 {
     public const COUNTRY_CODE = 'BD';
@@ -23,4 +26,9 @@ final class Market
         'Panchagarh', 'Patuakhali', 'Pirojpur', 'Rajbari', 'Rajshahi', 'Rangamati', 'Rangpur',
         'Satkhira', 'Shariatpur', 'Sherpur', 'Sirajganj', 'Sunamganj', 'Sylhet', 'Tangail', 'Thakurgaon',
     ];
+
+    public static function nextServiceDay(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('tomorrow', new DateTimeZone(self::TIME_ZONE));
+    }
 }

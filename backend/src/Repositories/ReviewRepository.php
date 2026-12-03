@@ -10,6 +10,9 @@ use PDO;
 
 final class ReviewRepository
 {
+    public const ORGANIZER_RATINGS = "SELECT e.organizer_id, ROUND(AVG(r.rating), 1) AS average, COUNT(*) AS review_count
+        FROM reviews r JOIN bookings b ON b.id = r.booking_id JOIN events e ON e.id = b.event_id
+        WHERE r.status = 'published' GROUP BY e.organizer_id";
     private const FIELDS = 'r.id, r.rating, r.comment, r.status, r.revision, r.moderation_reason, r.created_at, r.updated_at';
     private const FROM = ' FROM reviews r JOIN bookings b ON b.id = r.booking_id
         JOIN events e ON e.id = b.event_id JOIN organizer_profiles o ON o.id = e.organizer_id';
@@ -112,33 +115,45 @@ final class ReviewRepository
             return null;
         }
 
-        $where = " WHERE b.event_id = ? AND r.status = 'published'";
-        $result = $this->paginate(
-            'r.id, r.rating, r.comment, r.created_at, b.customer_name',
-            $where, [$eventId], $page, 6,
-            function (array $row): array {
-                $words = preg_split('/\s+/u', trim($row['customer_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-                $displayName = $words[0] ?? 'Customer';
-                if (count($words) > 1) {
-                    $displayName .= ' ' . mb_substr($words[array_key_last($words)], 0, 1) . '.';
-                }
-                unset($row['customer_name']);
+        return $this->publishedReviews('b.event_id', $eventId, (string) $organizer, $page);
+    }
 
-                return $this->format($row) + ['reviewer_name' => $displayName];
-            },
+    public function publicForOrganizer(string $organizerId, int $page): array
+    {
+        return $this->publishedReviews('o.id', $organizerId, $organizerId, $page, true);
+    }
+
+    private function publishedReviews(string $scope, string $id, string $organizer, int $page, bool $includeEvent = false): array
+    {
+        $fields = 'r.id, r.rating, r.comment, r.created_at, b.customer_name';
+        $result = $this->paginate(
+            $fields . ($includeEvent ? ', b.event_title' : ''),
+            " WHERE $scope = ? AND r.status = 'published'", [$id], $page, 6, $this->formatPublic(...),
         );
         $rating = $this->connection->prepare(
-            "SELECT AVG(r.rating) AS average, COUNT(*) AS count" . self::FROM
-            . " WHERE o.id = ? AND r.status = 'published'",
+            "SELECT ROUND(AVG(r.rating), 1) AS average, COUNT(*) AS count" . self::FROM
+            . " WHERE e.organizer_id = ? AND r.status = 'published'",
         );
-        $rating->execute([(string) $organizer]);
+        $rating->execute([$organizer]);
         $summary = $rating->fetch();
         $result['meta']['organizer_rating'] = [
-            'average' => $summary['average'] === null ? null : round((float) $summary['average'], 1),
+            'average' => $summary['average'] === null ? null : (float) $summary['average'],
             'count' => (int) $summary['count'],
         ];
 
         return $result;
+    }
+
+    private function formatPublic(array $row): array
+    {
+        $words = preg_split('/\s+/u', trim($row['customer_name']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $displayName = $words[0] ?? 'Customer';
+        if (count($words) > 1) {
+            $displayName .= ' ' . mb_substr($words[array_key_last($words)], 0, 1) . '.';
+        }
+        unset($row['customer_name']);
+
+        return $this->format($row) + ['reviewer_name' => $displayName];
     }
 
     public function moderationQueue(string $status, int $page): array
