@@ -35,4 +35,8 @@ return [
         'path' => $env('PRIVATE_STORAGE_PATH', dirname(__DIR__) . '/storage/private'),
         'secret' => $env('FILE_SIGNING_SECRET', ''),
     ],
+    'gemini' => [
+        'key' => trim($env('GEMINI_API_KEY', '')),
+        'model' => trim($env('GEMINI_MODEL', 'gemini-3.1-flash-lite')),
+    ],
 ];
