@@ -17,10 +17,14 @@ export function isAccountRole(value: string): value is AccountRole {
   return Object.hasOwn(dashboardNames, value);
 }
 
+export function isAccountSuspended(user: { banned?: boolean | null; banExpires?: Date | string | null }) {
+  return Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
+}
+
 export const getSession = cache(async () => {
   const session = await auth.api.getSession({ headers: await headers() });
 
-  if (session?.user.banned && (!session.user.banExpires || new Date(session.user.banExpires).getTime() > Date.now())) {
+  if (session && isAccountSuspended(session.user)) {
     return null;
   }
 
