@@ -10,15 +10,17 @@ import { bookingStatuses, bookingTotal, type Availability, type Booking } from "
 
 type DayCheck = { date: string; available: boolean | null };
 
-export function BookingForm({ event, inventory, apiBase }: {
+export function BookingForm({ event, inventory, apiBase, initialDate = "", initialQuantity = "1" }: {
   event: Pick<CatalogEvent, "id" | "type" | "price" | "revision">;
   inventory: Availability;
   apiBase: string;
+  initialDate?: string;
+  initialQuantity?: string;
 }) {
   const router = useRouter();
   const ticketed = event.type === "ticketed";
-  const [quantity, setQuantity] = useState("1");
-  const [date, setDate] = useState("");
+  const [quantity, setQuantity] = useState(initialQuantity);
+  const [date, setDate] = useState(initialDate);
   const [day, setDay] = useState<DayCheck | null>(null);
   const [error, setError] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);

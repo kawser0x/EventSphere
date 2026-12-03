@@ -42,7 +42,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   if (!event) notFound();
 
   const ticketed = event.type === "ticketed";
-  const { reviewPage } = await searchParams;
+  const { reviewPage, quantity, date } = await searchParams;
+  const initialQuantity = typeof quantity === "string" && /^[1-9][0-9]{0,6}$/.test(quantity) && Number(quantity) <= 1000000 ? quantity : undefined;
+  const initialDate = !ticketed && typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date ? date : undefined;
   const page = typeof reviewPage === "string" && /^[1-9][0-9]{0,8}$/.test(reviewPage) ? reviewPage : "1";
   const [inventory, session, reviews] = await Promise.all([
     getAvailability(event.id).catch(() => null),
@@ -140,8 +143,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             {!inventory ? (
               <p className="text-sm text-moss">We couldn’t load booking availability. Refresh to try again.</p>
             ) : customer ? (
-              <BookingForm event={{ id: event.id, type: event.type, price: event.price, revision: event.revision }}
-                inventory={inventory} apiBase={apiUrl("").href} />
+              <BookingForm key={`${event.id}:${initialQuantity ?? ""}:${initialDate ?? ""}`}
+                event={{ id: event.id, type: event.type, price: event.price, revision: event.revision }}
+                inventory={inventory} apiBase={apiUrl("").href} initialQuantity={initialQuantity} initialDate={initialDate} />
             ) : ticketed && !inventory.available ? (
               <p className="text-sm text-moss">Tickets are currently unavailable.</p>
             ) : session ? (

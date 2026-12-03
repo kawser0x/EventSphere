@@ -118,9 +118,12 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14 lg:px-12">
-      <div className="mb-7 sm:mb-9">
-        <h1 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Explore events</h1>
-        <p className="mt-3 text-moss">Find events and services across Bangladesh.</p>
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+        <div>
+          <h1 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Explore events</h1>
+          <p className="mt-3 text-moss">Find events and services across Bangladesh.</p>
+        </div>
+        <Link href="/recommendations" className="rounded-full bg-citrus px-4 py-2.5 text-sm font-semibold text-forest outline-offset-4 hover:bg-citrus-hover focus-visible:outline-2">Get recommendations</Link>
       </div>
 
       <form

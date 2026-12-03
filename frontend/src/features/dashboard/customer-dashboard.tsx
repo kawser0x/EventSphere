@@ -26,7 +26,10 @@ export async function CustomerDashboard({ account }: { account: { name: string; 
         <section aria-labelledby="upcoming-bookings" className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm shadow-forest/5 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="upcoming-bookings" className="text-xl font-semibold tracking-tight">Coming up</h2>
-            <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Explore events</Link>
+            <div className="flex flex-wrap gap-3 text-sm font-semibold">
+              <Link href="/explore" className="underline underline-offset-4">Explore events</Link>
+              <Link href="/recommendations" className="underline underline-offset-4">Get recommendations</Link>
+            </div>
           </div>
           {!result && <p role="alert" className="mt-4 text-sm text-red-700">We couldn’t load your booking summary. Refresh to try again.</p>}
           {result?.data.upcoming.length === 0 && <p className="mt-4 text-sm text-moss">You have no upcoming reservations.</p>}

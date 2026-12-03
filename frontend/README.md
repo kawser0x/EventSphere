@@ -42,6 +42,8 @@ Customers can save events from any published event details page and manage them 
 
 Explore supports Dhaka date ranges, available group size, organizer rating, budget, location, category and keyword filters. Results can be sorted by date, price, or organizer rating. Filter selections and result pages can be shared by URL.
 
+From Explore or the customer dashboard, open **Get recommendations** to find events for a date, group size, category, and total budget. **Book now** carries the group size and service date into the booking form. [Recommendation API setup](../backend/README.md#event-recommendations)
+
 The organizer link on a published event opens the verified business’s public profile, published listings, and verified-booking reviews.
 
 First, run the development server:
