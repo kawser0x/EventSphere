@@ -10,6 +10,12 @@ const getToken = cache(async () => {
   return token;
 });
 
+export class AccountApiError extends Error {
+  constructor(readonly status: number) {
+    super(`Account API returned HTTP ${status}`);
+  }
+}
+
 export async function fetchAccountData<T>(path: string, params?: URLSearchParams): Promise<T> {
   const token = await getToken();
   const response = await fetch(apiUrl(path, params), {
@@ -18,7 +24,7 @@ export async function fetchAccountData<T>(path: string, params?: URLSearchParams
     signal: AbortSignal.timeout(5000),
   });
 
-  if (!response.ok) throw new Error(`Account API returned HTTP ${response.status}`);
+  if (!response.ok) throw new AccountApiError(response.status);
 
   return response.json() as Promise<T>;
 }

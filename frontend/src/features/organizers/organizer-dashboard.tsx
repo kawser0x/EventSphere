@@ -80,11 +80,12 @@ function ListingMetrics({ counts }: { counts: OrganizerOverview["counts"] | unde
   );
 }
 
-function ListingTable({ overview }: { overview: OrganizerOverview | null }) {
+function ListingTable({ overview, approved }: { overview: OrganizerOverview | null; approved: boolean }) {
   return (
     <section id="listings" tabIndex={-1} aria-labelledby="listings-heading" className={`${panelClass} overflow-hidden`}>
-      <div className="border-b border-line px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
         <h2 id="listings-heading" className="text-lg font-semibold tracking-tight">Recent listings</h2>
+        {approved && <Link href="/dashboard/organizer/events" className="rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:border-forest/50">Manage listings</Link>}
       </div>
       {!overview ? (
         <p role="alert" className="px-5 py-8 text-sm text-red-700 sm:px-6">We couldn’t load your listings. Refresh to try again.</p>
@@ -213,7 +214,7 @@ export async function OrganizerDashboard({ account }: { account: { name: string;
 
           <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14.5rem,0.55fr)] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
             <VerificationOverview application={application} />
-            <ListingTable overview={dashboard?.data ?? null} />
+            <ListingTable overview={dashboard?.data ?? null} approved={Boolean(approved)} />
           </div>
 
           <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14.5rem,0.55fr)] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
