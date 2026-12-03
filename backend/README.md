@@ -27,6 +27,7 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 | `GET /api/v1/events/{slug}/cover/{revision}` | Cover image for the current approved revision. |
 | `GET /api/v1/events/{id}/availability` | Ticket inventory or the earliest service date. Use `date=YYYY-MM-DD` to check a service day. |
 | `GET /api/v1/events/{id}/reviews` | Published reviews for a public listing and the organizer’s average rating and review count. Accepts `page`. |
+| `GET /api/v1/organizers/{slug}` | Approved organizer’s business name, district, specialty, bio, and paginated published listings and reviews. Accepts independent `event_page` and `review_page` parameters. |
 
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
 

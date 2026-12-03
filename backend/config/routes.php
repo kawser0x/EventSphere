@@ -8,6 +8,7 @@ use EventSphere\Controllers\EventController;
 use EventSphere\Controllers\EventCoverController;
 use EventSphere\Controllers\EventManagementController;
 use EventSphere\Controllers\OrganizerController;
+use EventSphere\Controllers\PublicOrganizerController;
 use EventSphere\Controllers\ReviewController;
 use EventSphere\Controllers\SavedEventController;
 use EventSphere\Database;
@@ -39,12 +40,14 @@ return static function (App $app, array $settings): void {
     $covers = new EventCoverController($settings['database']);
     $bookings = new BookingController($settings['database']);
     $reviews = new ReviewController($settings['database']);
+    $publicOrganizers = new PublicOrganizerController($settings['database']);
     $eventId = '{id:[1-9][0-9]{0,19}}';
     $app->get('/api/v1/events', [$events, 'index']);
     $app->get('/api/v1/events/{id:[a-z0-9-]+}', [$events, 'show']);
     $app->get('/api/v1/events/{slug:[a-z0-9-]{1,140}}/cover/{revision:[1-9][0-9]{0,9}}', [$covers, 'published']);
     $app->get('/api/v1/events/' . $eventId . '/availability', [$bookings, 'availability']);
     $app->get('/api/v1/events/' . $eventId . '/reviews', [$reviews, 'publicReviews']);
+    $app->get('/api/v1/organizers/{slug:[a-z0-9-]{1,140}}', [$publicOrganizers, 'show']);
 
     $authenticate = new JwtAuthMiddleware(
         new JwtVerifier($settings['jwt']),
