@@ -38,6 +38,12 @@ Customers can write, edit, or remove a 1–5 star review from a completed bookin
 
 Customers can save events from any published event details page and manage them under **Saved events** in their dashboard.
 
+## Explore and organizer profiles
+
+Explore supports Dhaka date ranges, available group size, organizer rating, budget, location, category and keyword filters. Results can be sorted by date, price, or organizer rating. Filter selections and result pages can be shared by URL.
+
+The organizer link on a published event opens the verified business’s public profile, published listings, and verified-booking reviews.
+
 First, run the development server:
 
 ```bash

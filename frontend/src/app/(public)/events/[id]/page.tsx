@@ -82,7 +82,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             {event.title}
           </h1>
           <div id="save-event" className="mt-3 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-moss">Organized by {event.organizer}</p>
+            <p className="min-w-0 wrap-anywhere text-sm font-medium text-moss">
+              Organized by{" "}
+              <Link href={`/organizers/${event.organizerSlug}`} className="font-semibold text-forest underline underline-offset-4">
+                {event.organizer}
+              </Link>
+            </p>
             {customer && saved && <SaveEventButton key={event.id} apiBase={apiUrl("").href} eventId={event.id} initiallySaved={saved.data.saved} />}
             {customer && !saved && <p className="text-sm text-moss">We couldn’t load the saved status. Refresh to try again.</p>}
             {!session && <Link href={`/login?returnTo=${encodeURIComponent(`/events/${event.slug}#save-event`)}`}
@@ -93,7 +98,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About the event</h2>
             <p className="mt-3 max-w-[65ch] whitespace-pre-wrap wrap-anywhere leading-relaxed text-moss">{event.description}</p>
           </section>
-          <PublicReviewSection reviews={reviews} slug={event.slug} />
+          <PublicReviewSection reviews={reviews} pageHref={(pageNumber) => `/events/${event.slug}?reviewPage=${pageNumber}#reviews`} />
         </article>
 
         <aside aria-labelledby="details-title" className="rounded-[1.65rem] border border-line bg-white p-6 sm:p-7 lg:sticky lg:top-28">

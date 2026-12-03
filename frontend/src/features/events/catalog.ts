@@ -10,9 +10,9 @@ export const eventCategories = [
 export type EventCategory = (typeof eventCategories)[number];
 
 export const eventSorts = {
-  date_asc: "Date · earliest first",
-  price_asc: "Price · lowest first",
-  rating_desc: "Organizer rating · highest first",
+  date_asc: "Earliest date",
+  price_asc: "Lowest price",
+  rating_desc: "Highest rated",
 } as const;
 
 export type EventSort = keyof typeof eventSorts;

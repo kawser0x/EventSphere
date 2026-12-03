@@ -182,12 +182,15 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           </div>
         </div>
         {dateError && <p id="explore-date-error" role="alert" className="mt-3 text-sm text-red-700">{dateError}</p>}
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-4">
-          {filtered && <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Reset filters</Link>}
-          <button type="submit"
-            className="h-11 rounded-xl bg-forest px-5 text-sm font-semibold text-cream outline-offset-4 hover:bg-deep-forest focus-visible:outline-2 focus-visible:outline-forest">
-            Apply filters
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-moss">Dates use Dhaka time.</p>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
+            {filtered && <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Reset filters</Link>}
+            <button type="submit"
+              className="h-11 rounded-xl bg-forest px-5 text-sm font-semibold text-cream outline-offset-4 hover:bg-deep-forest focus-visible:outline-2 focus-visible:outline-forest">
+              Apply filters
+            </button>
+          </div>
         </div>
       </form>
 

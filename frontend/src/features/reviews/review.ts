@@ -22,6 +22,6 @@ export type BookingReview = {
 };
 
 export type PublicReviews = {
-  data: { id: string; reviewer_name: string; rating: number; comment: string; created_at: string }[];
+  data: { id: string; reviewer_name: string; rating: number; comment: string; created_at: string; event_title?: string }[];
   meta: ListingPagination & { organizer_rating: { average: number | null; count: number } };
 };
