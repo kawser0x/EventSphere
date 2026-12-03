@@ -13,6 +13,7 @@ export function EventCard({ event }: { event: CatalogEvent }) {
           <Image
             src={event.image}
             alt=""
+            unoptimized={event.uploadedCover}
             fill
             sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 390px"
             className="object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105"

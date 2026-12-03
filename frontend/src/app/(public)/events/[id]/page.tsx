@@ -47,6 +47,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
             <Image
               src={event.image}
               alt={event.imageAlt}
+              unoptimized={event.uploadedCover}
               fill
               sizes="(max-width: 1023px) 100vw, 725px"
               preload
@@ -66,7 +67,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
 
           <section aria-labelledby="about-title" className="mt-8 border-t border-line pt-6">
             <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About the event</h2>
-            <p className="mt-3 max-w-[65ch] leading-relaxed text-moss">{event.description}</p>
+            <p className="mt-3 max-w-[65ch] whitespace-pre-wrap wrap-anywhere leading-relaxed text-moss">{event.description}</p>
           </section>
         </article>
 

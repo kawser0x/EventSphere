@@ -11,6 +11,7 @@ export type ManagedEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "descrip
   revision: number;
   reviewed_at: string | null;
   rejection_reason: string | null;
+  cover_revision: number | null;
 };
 
 export type ListingPagination = { page: number; per_page: number; total: number; total_pages: number };

@@ -24,6 +24,7 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 | `GET /api/v1/health` | API status and Bangladesh market settings. |
 | `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `featured=1`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
 | `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
+| `GET /api/v1/events/{slug}/cover/{revision}` | Cover image for the current approved revision. |
 
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
 
@@ -48,8 +49,11 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | `POST /api/v1/organizer/events` | Approved organizer. Creates a pending listing. Send its title, description, category, type, `event_date` as `YYYY-MM-DDTHH:mm` in Dhaka time, venue, district, location, BDT price as a decimal string, and capacity. |
 | `PATCH /api/v1/organizer/events/{id}` | Approved owner. Sends the full listing fields and current `revision`. An edit sends the listing back to review and keeps its slug. |
 | `DELETE /api/v1/organizer/events/{id}` | Approved owner. Sends JSON with the current `revision` and marks the listing cancelled. |
+| `POST /api/v1/organizer/events/{id}/cover` | Approved owner. Multipart `cover` (JPEG, PNG, or WebP up to 3 MB) and current `revision`. Sends the listing back to review. |
+| `GET /api/v1/organizer/events/{id}/cover` | Listing owner. Previews the cover before or after publication. |
 | `GET /api/v1/admin/events` | Admin. Lists organizer submissions by `status` and `page`. Defaults to pending. |
 | `PATCH /api/v1/admin/events/{id}/status` | Admin. Sends `revision` and `status` of `approved` or `rejected`. Rejection requires a `reason` of up to 500 characters. |
+| `GET /api/v1/admin/events/{id}/cover` | Admin. Previews a cover during review. |
 | `GET /api/v1/organizer/documents/{id}/url` | Document owner or admin. Issues a private download path valid for two minutes. |
 | `GET /api/v1/files/{token}` | The same authenticated user who requested the path. Downloads the document as an attachment. |
 | `GET /api/v1/admin/organizers` | Admin. Lists submitted applications by `status` (default `pending`) and `page`. |
@@ -57,6 +61,7 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 
 Invalid or revoked sessions return `401`. Banned accounts and insufficient roles return `403`.
 Listing updates, cancellations, and decisions on an older revision return `409`. Completed and cancelled listings are read-only.
+Event covers are stored in MySQL. Set `max_allowed_packet` above the 3 MB upload limit. Public responses serve only the current approved cover.
 
 ## Organizer documents
 

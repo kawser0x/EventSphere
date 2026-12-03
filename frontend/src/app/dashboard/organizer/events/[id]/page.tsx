@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CancelListing } from "@/features/events/cancel-listing";
 import { formatEventDate, formatEventPrice } from "@/features/events/catalog";
+import { CoverPreview } from "@/features/events/cover-preview";
+import { ListingCoverForm } from "@/features/events/listing-cover-form";
 import { ListingForm } from "@/features/events/listing-form";
 import { ListingStatus } from "@/features/events/listing-status";
 import { listingIsEditable, type OrganizerListingResponse } from "@/features/events/management";
@@ -51,6 +53,13 @@ export default async function EditOrganizerEventPage({ params }: PageProps<"/das
             </>
           )}
         </section>
+        {event && (editable || Boolean(event.cover_revision)) && (
+          <section aria-labelledby="cover-heading" className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-7">
+            <h2 id="cover-heading" className="text-lg font-semibold">Listing cover</h2>
+            {event.cover_revision && <CoverPreview key={event.cover_revision} apiBase={apiBase} path={`organizer/events/${event.id}/cover`} title={event.title} />}
+            {editable && <ListingCoverForm apiBase={apiBase} event={event} />}
+          </section>
+        )}
         {event && editable && <CancelListing apiBase={apiBase} id={event.id} revision={event.revision} />}
       </div>
     </div>

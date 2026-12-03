@@ -24,6 +24,7 @@ export type CatalogEvent = {
   description: string;
   image: string;
   imageAlt: string;
+  uploadedCover?: boolean;
 };
 
 export function categoryName(id: CatalogEvent["category"]) {

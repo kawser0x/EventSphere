@@ -12,7 +12,8 @@ use PDO;
 final class EventRepository
 {
     public const FIELDS = 'e.id, e.slug, e.title, e.description, e.category, e.type, e.event_date,
-        e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, o.business_name AS organizer_name';
+        e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, o.business_name AS organizer_name,
+        CASE WHEN EXISTS (SELECT 1 FROM event_covers cover WHERE cover.event_id = e.id) THEN e.revision END AS cover_revision';
 
     private const PUBLIC_CATALOG = " FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id
         WHERE e.status = 'approved' AND o.verification_status = 'approved'";
@@ -129,6 +130,7 @@ final class EventRepository
     {
         $row['id'] = (string) $row['id'];
         $row['capacity'] = (int) $row['capacity'];
+        $row['cover_revision'] = $row['cover_revision'] === null ? null : (int) $row['cover_revision'];
         $row['is_featured'] = (bool) $row['is_featured'];
         $row['event_date'] = self::marketDate($row['event_date']);
         $row['country_code'] = Market::COUNTRY_CODE;
