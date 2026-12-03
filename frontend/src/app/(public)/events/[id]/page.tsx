@@ -12,9 +12,11 @@ import {
   formatEventTime,
 } from "@/features/events/catalog";
 import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
+import { SaveEventButton } from "@/features/events/save-event-button";
 import { organizerSaveClass } from "@/features/organizers/form-styles";
 import { getPublicReviews, PublicReviewSection } from "@/features/reviews/public-reviews";
 import { apiUrl } from "@/lib/api-url";
+import { fetchAccountData } from "@/lib/api-profile";
 import { getSession } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }: PageProps<"/events/[id]">): Promise<Metadata> {
@@ -48,6 +50,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
     getPublicReviews(event.id, page).catch(() => null),
   ]);
   const customer = session && (session.user.role ?? "user") === "user";
+  const saved = customer ? await fetchAccountData<{ data: { saved: boolean } }>(`saved-events/${event.id}`).catch(() => null) : null;
   const serviceFrom = inventory?.earliest_date ? `${inventory.earliest_date}T00:00:00+06:00` : event.date;
 
   return (
@@ -78,7 +81,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-[-0.05em] sm:text-5xl">
             {event.title}
           </h1>
-          <p className="mt-2 text-sm font-medium text-moss">Organized by {event.organizer}</p>
+          <div id="save-event" className="mt-3 flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-moss">Organized by {event.organizer}</p>
+            {customer && saved && <SaveEventButton key={event.id} apiBase={apiUrl("").href} eventId={event.id} initiallySaved={saved.data.saved} />}
+            {customer && !saved && <p className="text-sm text-moss">We couldn’t load the saved status. Refresh to try again.</p>}
+            {!session && <Link href={`/login?returnTo=${encodeURIComponent(`/events/${event.slug}#save-event`)}`}
+              className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-forest/50">Sign in to save</Link>}
+          </div>
 
           <section aria-labelledby="about-title" className="mt-8 border-t border-line pt-6">
             <h2 id="about-title" className="text-2xl font-semibold tracking-tight">About the event</h2>

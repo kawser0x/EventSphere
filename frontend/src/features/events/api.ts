@@ -4,7 +4,7 @@ import { cache } from "react";
 import { apiUrl } from "@/lib/api-url";
 import type { CatalogEvent, EventCategory } from "./catalog";
 
-type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity" | "revision"> & {
+export type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity" | "revision"> & {
   event_date: string;
   organizer_name: string;
   cover_revision: number | null;
@@ -31,7 +31,7 @@ const artwork: Record<EventCategory["id"], Pick<CatalogEvent, "image" | "imageAl
   others: { image: "/images/events/coffee-clay.webp", imageAlt: "Hands shaping clay beside handmade ceramics" },
 };
 
-function toCatalogEvent({ event_date, organizer_name, cover_revision, ...event }: ApiEvent): CatalogEvent {
+export function toCatalogEvent({ event_date, organizer_name, cover_revision, ...event }: ApiEvent): CatalogEvent {
   const cover = cover_revision ? {
     image: apiUrl(`events/${encodeURIComponent(event.slug)}/cover/${cover_revision}`).href,
     imageAlt: `Cover image for ${event.title}`,

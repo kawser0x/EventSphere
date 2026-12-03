@@ -72,12 +72,12 @@ export function ReviewForm({ apiBase, bookingId, review }: { apiBase: string; bo
             </div>
             {error?.fields.rating && <p id="review-rating-error" className="mt-1 text-sm text-red-700">{error.fields.rating}</p>}
           </fieldset>
-          <label className="grid gap-1.5 text-sm font-semibold">
-            Comment (optional)
-            <textarea name="comment" rows={5} maxLength={1000} defaultValue={review?.comment}
+          <div className="grid gap-1.5 text-sm">
+            <label htmlFor="review-comment" className="font-semibold">Comment (optional)</label>
+            <textarea id="review-comment" name="comment" rows={5} maxLength={1000} defaultValue={review?.comment}
               className={organizerFieldClass} aria-invalid={Boolean(error?.fields.comment) || undefined}
               aria-describedby={error?.fields.comment ? "review-comment-error" : undefined} />
-          </label>
+          </div>
           {error?.fields.comment && <p id="review-comment-error" className="text-sm text-red-700">{error.fields.comment}</p>}
           {error && <p role="alert" className="text-sm text-red-700">{error.fields.revision ?? error.message}</p>}
           {confirmation && <p role="status" className="text-sm font-medium text-forest">{confirmation}</p>}

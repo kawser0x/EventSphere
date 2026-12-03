@@ -32,6 +32,12 @@ Customers can book seats or reserve a future date from a published listing and o
 
 Organizers open **Bookings** in their dashboard to view reservations on their listings and mark them completed once their scheduled time arrives. Admins can open **All bookings** to see reservations across the marketplace.
 
+## Reviews and saved events
+
+Customers can write, edit, or remove a 1–5 star review from a completed booking in **My bookings**. Published reviews and the organizer’s overall rating appear on event pages. From **Review moderation**, an admin can hide a review with a reason or restore it.
+
+Customers can save events from any published event details page and manage them under **Saved events** in their dashboard.
+
 First, run the development server:
 
 ```bash

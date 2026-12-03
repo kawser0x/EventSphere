@@ -32,9 +32,14 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
         <div className="mt-5"><SignOutButton /></div>
       </section>
       {role === "user" && (
-        <Link href="/dashboard/user/bookings" className="mt-6 inline-flex rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
-          My bookings
-        </Link>
+        <nav aria-label="Customer dashboard sections" className="mt-6 flex flex-wrap gap-3">
+          <Link href="/dashboard/user/bookings" className="rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
+            My bookings
+          </Link>
+          <Link href="/dashboard/user/saved" className="rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-forest/50">
+            Saved events
+          </Link>
+        </nav>
       )}
       {role === "admin" && (
         <>
