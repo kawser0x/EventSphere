@@ -45,6 +45,9 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
             <Link href="/dashboard/admin/bookings" className="rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-forest/50">
               All bookings
             </Link>
+            <Link href="/dashboard/admin/reviews" className="rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-forest/50">
+              Review moderation
+            </Link>
           </nav>
           <OrganizerReviewSection filters={await searchParams} />
         </>
