@@ -18,6 +18,7 @@ final class BookingRepository
         JOIN organizer_profiles o ON o.id = e.organizer_id';
     private const DETAILS = 'b.id, b.event_id, b.event_title, b.customer_name, b.event_type, b.quantity, b.unit_price,
         b.total_price, b.starts_at, b.service_date, b.status, b.created_at, b.cancelled_at, b.completed_at,
+        b.cancellation_reason,
         e.slug AS event_slug, o.business_name AS organizer_name,
         (e.status = \'approved\' AND o.verification_status = \'approved\') AS is_public,
         (b.status = \'confirmed\' AND b.starts_at > UTC_TIMESTAMP()) AS can_cancel,
@@ -103,14 +104,53 @@ final class BookingRepository
         });
     }
 
-    public function listFor(array $actor, int $page): array
+    public function customerDashboard(string $customer): array
     {
-        $where = match ($actor['role']) {
-            'user' => ' WHERE b.customer_id = ?',
-            'organizer' => ' WHERE o.user_id = ?',
-            'admin' => '',
+        $counts = $this->connection->prepare(<<<'SQL'
+            SELECT
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'confirmed' AND starts_at > UTC_TIMESTAMP()) AS upcoming_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'completed') AS completed_bookings,
+                (SELECT COUNT(*) FROM saved_events WHERE customer_id = ?) AS saved_events,
+                (SELECT COUNT(*) FROM reviews r JOIN bookings b ON b.id = r.booking_id
+                    WHERE b.customer_id = ? AND r.status <> 'removed') AS reviews
+            SQL);
+        $counts->execute([$customer, $customer, $customer, $customer]);
+        $upcoming = $this->connection->prepare(
+            'SELECT ' . self::DETAILS . self::FROM
+            . " WHERE b.customer_id = ? AND b.status = 'confirmed' AND b.starts_at > UTC_TIMESTAMP()"
+            . ' ORDER BY b.starts_at ASC, b.id ASC LIMIT 4',
+        );
+        $upcoming->execute([$customer]);
+
+        return [
+            'counts' => array_map('intval', $counts->fetch()),
+            'upcoming' => array_map($this->format(...), $upcoming->fetchAll()),
+        ];
+    }
+
+    public function listFor(array $actor, int $page, ?string $status = null, string $search = ''): array
+    {
+        $conditions = match ($actor['role']) {
+            'user' => ['b.customer_id = ?'],
+            'organizer' => ['o.user_id = ?'],
+            'admin' => [],
         };
         $parameters = $actor['role'] === 'admin' ? [] : [$actor['id']];
+        if ($status !== null) {
+            $conditions[] = 'b.status = ?';
+            $parameters[] = $status;
+        }
+        if ($search !== '') {
+            $pattern = EventRepository::contains($search);
+            $matches = ["b.event_title LIKE ? ESCAPE '!'", "o.business_name LIKE ? ESCAPE '!'", "b.customer_name LIKE ? ESCAPE '!'"];
+            array_push($parameters, $pattern, $pattern, $pattern);
+            if (preg_match('/\A#?([1-9][0-9]{0,19})\z/', $search, $id)) {
+                $matches[] = 'b.id = CAST(? AS DECIMAL(20, 0))';
+                $parameters[] = $id[1];
+            }
+            $conditions[] = '(' . implode(' OR ', $matches) . ')';
+        }
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
         $count = $this->connection->prepare('SELECT COUNT(*)' . self::FROM . $where);
         $count->execute($parameters);
         $total = (int) $count->fetchColumn();
@@ -131,6 +171,31 @@ final class BookingRepository
             'data' => array_map($this->format(...), $query->fetchAll()),
             'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => $totalPages],
         ];
+    }
+
+    public function cancelByAdmin(string $id, string $admin, string $reason): array
+    {
+        $lookup = $this->connection->prepare('SELECT event_id FROM bookings WHERE id = ?');
+        $lookup->execute([$id]);
+        $eventId = $lookup->fetchColumn();
+        if ($eventId === false) {
+            throw new BookingConflict('booking_not_found', 'Booking not found.', 404);
+        }
+
+        return Database::transaction($this->connection, function () use ($id, $admin, $reason, $eventId): array {
+            $this->event((string) $eventId, true);
+            $update = $this->connection->prepare(<<<'SQL'
+                UPDATE bookings SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(),
+                    admin_cancelled_by = ?, cancellation_reason = ?
+                WHERE id = ? AND status = 'confirmed' AND starts_at > UTC_TIMESTAMP()
+                SQL);
+            $update->execute([$admin, $reason, $id]);
+            if ($update->rowCount() !== 1) {
+                throw new BookingConflict('booking_state_conflict', 'Only a confirmed booking can be cancelled before its scheduled time.');
+            }
+
+            return $this->details($id);
+        });
     }
 
     public function transition(string $id, array $actor): array

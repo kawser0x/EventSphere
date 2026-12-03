@@ -124,9 +124,17 @@ final class EventManagementRepository
         }
     }
 
-    public function reviewQueue(string $status, int $page): array
+    public function reviewQueue(string $status, int $page, string $search = ''): array
     {
-        return $this->list(' WHERE o.user_id IS NOT NULL AND e.status = ?', [$status], $page);
+        $where = ' WHERE o.user_id IS NOT NULL AND e.status = ?';
+        $parameters = [$status];
+        if ($search !== '') {
+            $where .= " AND (e.title LIKE ? ESCAPE '!' OR o.business_name LIKE ? ESCAPE '!')";
+            $pattern = EventRepository::contains($search);
+            array_push($parameters, $pattern, $pattern);
+        }
+
+        return $this->list($where, $parameters, $page);
     }
 
     public function review(string $id, int $revision, string $reviewer, string $status, ?string $reason): bool

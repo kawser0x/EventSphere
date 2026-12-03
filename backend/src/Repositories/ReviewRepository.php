@@ -164,6 +164,15 @@ final class ReviewRepository
         );
     }
 
+    public function forCustomer(string $customer, int $page): array
+    {
+        return $this->paginate(
+            self::FIELDS . ', b.id AS booking_id, b.event_title, o.business_name AS organizer_name',
+            " WHERE b.customer_id = ? AND r.status <> 'removed'", [$customer], $page, 12,
+            fn (array $row): array => ['booking_id' => (string) $row['booking_id']] + $this->format($row),
+        );
+    }
+
     public function moderate(string $id, int $revision, string $admin, string $status, ?string $reason): void
     {
         $current = $status === 'hidden' ? 'published' : 'hidden';

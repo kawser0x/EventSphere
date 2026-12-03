@@ -43,7 +43,7 @@ final class EventRepository
                 $key = 'term' . $index;
                 $where .= " AND CONCAT_WS(' ', e.title, e.description, e.venue, e.district, e.location, o.business_name)
                     LIKE :$key ESCAPE '!'";
-                $params[$key] = $this->contains($term);
+                $params[$key] = self::contains($term);
             }
         }
 
@@ -54,7 +54,7 @@ final class EventRepository
 
         if (isset($filters['location'])) {
             $where .= " AND (e.district LIKE :district ESCAPE '!' OR e.location LIKE :location ESCAPE '!')";
-            $params['district'] = $this->contains($filters['location']);
+            $params['district'] = self::contains($filters['location']);
             $params['location'] = $params['district'];
         }
 
@@ -178,7 +178,7 @@ final class EventRepository
         return ['counts' => $counts, 'recent_events' => $events];
     }
 
-    private function contains(string $value): string
+    public static function contains(string $value): string
     {
         return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }

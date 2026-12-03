@@ -30,6 +30,16 @@ final class ReviewController
             : $this->json($response, $result);
     }
 
+    public function customerReviews(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $page = $this->page($request);
+        if ($page === false) {
+            return $this->error($response, 422, 'validation_error', 'Enter a valid page number.');
+        }
+
+        return $this->json($response, $this->repository()->forCustomer($request->getAttribute('auth.user')['id'], $page));
+    }
+
     public function booking(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         $booking = $this->repository()->booking($request->getAttribute('auth.user')['id'], $args['id']);

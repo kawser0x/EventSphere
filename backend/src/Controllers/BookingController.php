@@ -76,12 +76,42 @@ final class BookingController
 
     public function list(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $page = $this->integer($request->getQueryParams()['page'] ?? 1, 2147483647);
+        $filters = $request->getQueryParams();
+        $page = $this->integer($filters['page'] ?? 1, 2147483647);
+        $status = $filters['status'] ?? null;
+        $search = $filters['q'] ?? '';
         if ($page === false) {
             return $this->error($response, 422, 'validation_error', 'Enter a valid page number.');
         }
+        if ($status !== null && !in_array($status, ['confirmed', 'completed', 'cancelled'], true)) {
+            return $this->error($response, 422, 'validation_error', 'Choose a valid booking status.');
+        }
+        if (!is_string($search) || !mb_check_encoding($search, 'UTF-8') || mb_strlen(trim($search), 'UTF-8') > 120) {
+            return $this->error($response, 422, 'validation_error', 'Search using up to 120 characters.');
+        }
 
-        return $this->json($response, $this->repository()->listFor($request->getAttribute('auth.user'), $page));
+        return $this->json($response, $this->repository()->listFor($request->getAttribute('auth.user'), $page, $status, trim($search)));
+    }
+
+    public function dashboard(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        return $this->json($response, ['data' => $this->repository()->customerDashboard($request->getAttribute('auth.user')['id'])]);
+    }
+
+    public function adminCancel(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $reason = ((array) $request->getParsedBody())['reason'] ?? null;
+        if (!is_string($reason) || !mb_check_encoding($reason, 'UTF-8') || trim($reason) === ''
+            || mb_strlen(trim($reason), 'UTF-8') > 500 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $reason)) {
+            return $this->error($response, 422, 'validation_error', 'Enter a cancellation reason with 1 to 500 characters.');
+        }
+        try {
+            $booking = $this->repository()->cancelByAdmin($args['id'], $request->getAttribute('auth.user')['id'], trim($reason));
+        } catch (BookingConflict $error) {
+            return $this->error($response, $error->status, $error->errorCode, $error->getMessage());
+        }
+
+        return $this->json($response, ['data' => $booking]);
     }
 
     public function transition(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface

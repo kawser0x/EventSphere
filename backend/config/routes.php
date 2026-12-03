@@ -66,8 +66,10 @@ return static function (App $app, array $settings): void {
     $savedEvents = new SavedEventController($settings['database']);
     $app->post('/api/v1/bookings', [$bookings, 'create'])->add($customerRole)->add($authenticate);
     $app->get('/api/v1/bookings/me', [$bookings, 'list'])->add($customerRole)->add($authenticate);
+    $app->get('/api/v1/customer/dashboard', [$bookings, 'dashboard'])->add($customerRole)->add($authenticate);
     $app->patch('/api/v1/bookings/' . $eventId . '/cancel', [$bookings, 'transition'])->add($customerRole)->add($authenticate);
     $app->get('/api/v1/reviews/booking/' . $eventId, [$reviews, 'booking'])->add($customerRole)->add($authenticate);
+    $app->get('/api/v1/reviews/me', [$reviews, 'customerReviews'])->add($customerRole)->add($authenticate);
     $app->post('/api/v1/reviews', [$reviews, 'create'])->add($customerRole)->add($authenticate);
     $app->patch('/api/v1/reviews/' . $eventId, [$reviews, 'edit'])->add($customerRole)->add($authenticate);
     $app->delete('/api/v1/reviews/' . $eventId, [$reviews, 'remove'])->add($customerRole)->add($authenticate);
@@ -105,6 +107,7 @@ return static function (App $app, array $settings): void {
 
     $adminRole = new RequireRole('admin');
     $app->get('/api/v1/admin/bookings', [$bookings, 'list'])->add($adminRole)->add($authenticate);
+    $app->patch('/api/v1/admin/bookings/' . $eventId . '/cancel', [$bookings, 'adminCancel'])->add($adminRole)->add($authenticate);
     $app->get('/api/v1/admin/reviews', [$reviews, 'queue'])->add($adminRole)->add($authenticate);
     $app->patch('/api/v1/admin/reviews/' . $eventId . '/status', [$reviews, 'moderate'])->add($adminRole)->add($authenticate);
     $app->get('/api/v1/admin/events', [$management, 'reviewQueue'])->add($adminRole)->add($authenticate);
@@ -123,9 +126,11 @@ return static function (App $app, array $settings): void {
             SELECT
                 (SELECT COUNT(*) FROM `user`) AS registered_users,
                 (SELECT COUNT(*) FROM events WHERE status = 'pending') AS pending_events,
-                (SELECT COUNT(*) FROM organizer_profiles WHERE verification_status = 'pending') AS pending_organizers
+                (SELECT COUNT(*) FROM organizer_profiles WHERE verification_status = 'pending') AS pending_organizers,
+                (SELECT COUNT(*) FROM bookings) AS total_bookings,
+                (SELECT COUNT(*) FROM reviews WHERE status = 'hidden') AS hidden_reviews
             SQL)->fetch();
 
-        return JsonResponse::write($response, ['data' => array_map('intval', $counts)]);
+        return JsonResponse::write($response, ['data' => array_map('intval', $counts)])->withHeader('Cache-Control', 'no-store');
     })->add($adminRole)->add($authenticate);
 };

@@ -127,12 +127,17 @@ final class EventManagementController
     public function reviewQueue(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $status = $request->getQueryParams()['status'] ?? 'pending';
+        $search = $request->getQueryParams()['q'] ?? '';
         $page = $this->page($request);
         if ($page === false || !in_array($status, ['pending', 'approved', 'rejected', 'cancelled', 'completed'], true)) {
             return $this->error($response, 422, 'validation_error', 'Choose a valid status and page.');
         }
 
-        return $this->json($response, $this->repository()->reviewQueue($status, $page));
+        if (!is_string($search) || !mb_check_encoding($search, 'UTF-8') || mb_strlen(trim($search), 'UTF-8') > 120) {
+            return $this->error($response, 422, 'validation_error', 'Search using up to 120 characters.');
+        }
+
+        return $this->json($response, $this->repository()->reviewQueue($status, $page, trim($search)));
     }
 
     public function review(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
