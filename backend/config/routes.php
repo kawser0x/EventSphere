@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use EventSphere\Auth\JwtVerifier;
+use EventSphere\Controllers\BookingController;
 use EventSphere\Controllers\EventController;
 use EventSphere\Controllers\EventCoverController;
 use EventSphere\Controllers\EventManagementController;
@@ -34,9 +35,12 @@ return static function (App $app, array $settings): void {
 
     $events = new EventController($settings['database']);
     $covers = new EventCoverController($settings['database']);
+    $bookings = new BookingController($settings['database']);
+    $eventId = '{id:[1-9][0-9]{0,19}}';
     $app->get('/api/v1/events', [$events, 'index']);
     $app->get('/api/v1/events/{id:[a-z0-9-]+}', [$events, 'show']);
     $app->get('/api/v1/events/{slug:[a-z0-9-]{1,140}}/cover/{revision:[1-9][0-9]{0,9}}', [$covers, 'published']);
+    $app->get('/api/v1/events/' . $eventId . '/availability', [$bookings, 'availability']);
 
     $authenticate = new JwtAuthMiddleware(
         new JwtVerifier($settings['jwt']),
@@ -51,6 +55,11 @@ return static function (App $app, array $settings): void {
         return JsonResponse::write($response, ['data' => $request->getAttribute('auth.user')]);
     })->add($authenticate);
 
+    $customerRole = new RequireRole('user');
+    $app->post('/api/v1/bookings', [$bookings, 'create'])->add($customerRole)->add($authenticate);
+    $app->get('/api/v1/bookings/me', [$bookings, 'list'])->add($customerRole)->add($authenticate);
+    $app->patch('/api/v1/bookings/' . $eventId . '/cancel', [$bookings, 'transition'])->add($customerRole)->add($authenticate);
+
     $documents = $settings['organizer_documents'];
     $organizers = new OrganizerController(
         $settings['database'],
@@ -58,7 +67,8 @@ return static function (App $app, array $settings): void {
     );
     $organizerRole = new RequireRole('organizer');
     $management = new EventManagementController($settings['database']);
-    $eventId = '{id:[1-9][0-9]{0,19}}';
+    $app->get('/api/v1/organizer/bookings', [$bookings, 'list'])->add($organizerRole)->add($authenticate);
+    $app->patch('/api/v1/organizer/bookings/' . $eventId . '/complete', [$bookings, 'transition'])->add($organizerRole)->add($authenticate);
     $app->get('/api/v1/organizer/events', [$management, 'listOwned'])->add($organizerRole)->add($authenticate);
     $app->post('/api/v1/organizer/events', [$management, 'create'])->add($organizerRole)->add($authenticate);
     $app->get('/api/v1/organizer/events/' . $eventId, [$management, 'showOwned'])->add($organizerRole)->add($authenticate);
@@ -78,6 +88,7 @@ return static function (App $app, array $settings): void {
     $app->get('/api/v1/files/{token:[a-f0-9.]+}', [$organizers, 'downloadDocument'])->add($authenticate);
 
     $adminRole = new RequireRole('admin');
+    $app->get('/api/v1/admin/bookings', [$bookings, 'list'])->add($adminRole)->add($authenticate);
     $app->get('/api/v1/admin/events', [$management, 'reviewQueue'])->add($adminRole)->add($authenticate);
     $app->patch('/api/v1/admin/events/' . $eventId . '/status', [$management, 'review'])->add($adminRole)->add($authenticate);
     $app->get('/api/v1/admin/events/' . $eventId . '/cover', [$covers, 'preview'])->add($adminRole)->add($authenticate);

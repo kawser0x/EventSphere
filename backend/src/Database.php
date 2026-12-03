@@ -6,9 +6,26 @@ namespace EventSphere;
 
 use PDO;
 use RuntimeException;
+use Throwable;
 
 final class Database
 {
+    public static function transaction(PDO $connection, callable $operation): mixed
+    {
+        $connection->beginTransaction();
+        try {
+            $result = $operation();
+            $connection->commit();
+
+            return $result;
+        } catch (Throwable $error) {
+            if ($connection->inTransaction()) {
+                $connection->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     public static function connect(array $settings): PDO
     {
         $port = filter_var($settings['port'], FILTER_VALIDATE_INT, ['options' => [

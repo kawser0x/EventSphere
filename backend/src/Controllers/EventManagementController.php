@@ -6,6 +6,7 @@ namespace EventSphere\Controllers;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use EventSphere\BookingConflict;
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
@@ -111,7 +112,11 @@ final class EventManagementController
             return $this->error($response, 422, 'validation_error', 'Check the listing fields.', $errors);
         }
 
-        $changed = $cancel ? $repository->cancel($userId, $id, $revision) : $repository->update($userId, $id, $revision, $fields);
+        try {
+            $changed = $cancel ? $repository->cancel($userId, $id, $revision) : $repository->update($userId, $id, $revision, $fields);
+        } catch (BookingConflict $error) {
+            return $this->error($response, $error->status, $error->errorCode, $error->getMessage());
+        }
         if (!$changed) {
             return $this->conflict($response);
         }

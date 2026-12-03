@@ -25,6 +25,7 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 | `GET /api/v1/events` | Approved events from approved organizers, sorted by event date and ID. Supports `q`, `category`, `location`, `max_price`, `featured=1`, `page`, and `per_page`. Pagination defaults to 12 with a maximum of 50. |
 | `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
 | `GET /api/v1/events/{slug}/cover/{revision}` | Cover image for the current approved revision. |
+| `GET /api/v1/events/{id}/availability` | Ticket inventory or the earliest service date. Use `date=YYYY-MM-DD` to check a service day. |
 
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
 
@@ -39,6 +40,12 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | Endpoint | Access |
 |---|---|
 | `GET /api/v1/me` | Active customer, organizer, or admin session. Returns the user’s ID, name, email, and current role. |
+| `POST /api/v1/bookings` | Customer. JSON `event_id`, `quantity`, and `service_date` for service packages. Supports an optional listing `revision` and `request_id` UUID for safe retries. |
+| `GET /api/v1/bookings/me` | Customer. Their paginated booking history. |
+| `PATCH /api/v1/bookings/{id}/cancel` | Customer. Cancels their confirmed booking before its scheduled start. |
+| `GET /api/v1/organizer/bookings` | Organizer. Paginated bookings on their listings. |
+| `PATCH /api/v1/organizer/bookings/{id}/complete` | Approved organizer. Completes a confirmed booking on their listing once its scheduled time arrives. |
+| `GET /api/v1/admin/bookings` | Admin. Paginated booking overview. |
 | `GET /api/v1/admin/stats` | Active admin session. Returns counts of registered users and pending events and organizers. |
 | `GET /api/v1/organizer/application` | Organizer. Returns the current application, its document metadata, and the district options. |
 | `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
@@ -62,6 +69,12 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 Invalid or revoked sessions return `401`. Banned accounts and insufficient roles return `403`.
 Listing updates, cancellations, and decisions on an older revision return `409`. Completed and cancelled listings are read-only.
 Event covers are stored in MySQL. Set `max_allowed_packet` above the 3 MB upload limit. Public responses serve only the current approved cover.
+
+## Booking rules
+
+The API calculates BDT prices from the approved listing. Tickets are priced per seat and use the published time in Dhaka. Services use the package price and reserve a future Dhaka calendar day at or after the listed date. A service listing can have one active reservation per date. Customers can cancel before the ticket start or the start of the reserved service day.
+
+Inventory changes serialize on the listing row. Cancelling a listing cancels its confirmed bookings in the same transaction. While a confirmed or completed booking exists, the listing's type, schedule, venue, location, price, and capacity are locked. Booking records preserve the booked schedule and price. The customer confirmation records a reservation.
 
 ## Organizer documents
 

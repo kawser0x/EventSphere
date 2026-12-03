@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace EventSphere\Repositories;
 
+use EventSphere\BookingConflict;
+use EventSphere\Database;
 use PDO;
 
 final class EventManagementRepository
 {
     private const FROM = ' FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id';
-    private const FIELDS = EventRepository::FIELDS . ', e.status, e.revision, e.reviewed_at, e.rejection_reason';
+    private const FIELDS = EventRepository::FIELDS . ', e.status, e.reviewed_at, e.rejection_reason';
     private const EDITABLE = " AND e.status IN ('pending', 'approved', 'rejected')";
     private const APPROVED_OWNER = " AND o.user_id = ? AND o.verification_status = 'approved'";
 
@@ -56,29 +58,70 @@ final class EventManagementRepository
 
     public function update(string $userId, string $id, int $revision, array $fields): bool
     {
-        $query = $this->connection->prepare(
-            'UPDATE events e JOIN organizer_profiles o ON o.id = e.organizer_id
-                SET e.title = ?, e.description = ?, e.category = ?, e.type = ?, e.event_date = ?,
-                    e.venue = ?, e.district = ?, e.location = ?, e.price = ?, e.capacity = ?,
-                    e.status = \'pending\', e.reviewed_at = NULL, e.reviewed_by = NULL, e.rejection_reason = NULL,
-                    e.revision = e.revision + 1
-                WHERE e.id = ? AND e.revision = ?' . self::APPROVED_OWNER . self::EDITABLE,
-        );
-        $query->execute([...array_values($fields), $id, $revision, $userId]);
+        return Database::transaction($this->connection, function () use ($userId, $id, $revision, $fields): bool {
+            $current = $this->lockEditableEvent($userId, $id, $revision);
+            if ($current === null) {
+                return false;
+            }
+            $this->checkBookingTerms($id, $current, $fields);
+            $query = $this->connection->prepare(<<<'SQL'
+                UPDATE events SET title = ?, description = ?, category = ?, type = ?, event_date = ?,
+                    venue = ?, district = ?, location = ?, price = ?, capacity = ?,
+                    status = 'pending', reviewed_at = NULL, reviewed_by = NULL, rejection_reason = NULL,
+                    revision = revision + 1
+                WHERE id = ?
+                SQL);
+            $query->execute([...array_values($fields), $id]);
 
-        return $query->rowCount() === 1;
+            return true;
+        });
     }
 
     public function cancel(string $userId, string $id, int $revision): bool
     {
+        return Database::transaction($this->connection, function () use ($userId, $id, $revision): bool {
+            if ($this->lockEditableEvent($userId, $id, $revision) === null) {
+                return false;
+            }
+            $this->connection->prepare("UPDATE events SET status = 'cancelled', revision = revision + 1 WHERE id = ?")
+                ->execute([$id]);
+            $this->connection->prepare(
+                "UPDATE bookings SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP() WHERE event_id = ? AND status = 'confirmed'",
+            )->execute([$id]);
+
+            return true;
+        });
+    }
+
+    private function lockEditableEvent(string $userId, string $id, int $revision): ?array
+    {
         $query = $this->connection->prepare(
-            "UPDATE events e JOIN organizer_profiles o ON o.id = e.organizer_id
-                SET e.status = 'cancelled', e.revision = e.revision + 1
-                WHERE e.id = ? AND e.revision = ?" . self::APPROVED_OWNER . self::EDITABLE,
+            'SELECT e.type, e.event_date, e.venue, e.district, e.location, e.price, e.capacity' . self::FROM
+            . ' WHERE e.id = ? AND e.revision = ?' . self::APPROVED_OWNER . self::EDITABLE . ' FOR UPDATE',
         );
         $query->execute([$id, $revision, $userId]);
+        $event = $query->fetch();
 
-        return $query->rowCount() === 1;
+        return $event === false ? null : $event;
+    }
+
+    private function checkBookingTerms(string $id, array $current, array $fields): void
+    {
+        [$whole, $fraction] = explode('.', $fields['price'] . '.', 3);
+        $fields['price'] = (int) $whole . '.' . str_pad($fraction, 2, '0');
+        $current['capacity'] = (int) $current['capacity'];
+        $query = $this->connection->prepare(
+            "SELECT 1 FROM bookings WHERE event_id = ? AND status IN ('confirmed', 'completed') LIMIT 1",
+        );
+        foreach ($current as $field => $previous) {
+            if ($fields[$field] !== $previous) {
+                $query->execute([$id]);
+                if ($query->fetchColumn() !== false) {
+                    throw new BookingConflict('booking_terms_locked', 'Type, time, venue, price, and capacity are locked while bookings exist.');
+                }
+                return;
+            }
+        }
     }
 
     public function reviewQueue(string $status, int $page): array
@@ -127,7 +170,6 @@ final class EventManagementRepository
 
     private function format(array $event): array
     {
-        $event['revision'] = (int) $event['revision'];
         if ($event['reviewed_at'] !== null) {
             $event['reviewed_at'] = str_replace(' ', 'T', $event['reviewed_at']) . 'Z';
         }
