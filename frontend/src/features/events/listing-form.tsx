@@ -3,14 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { organizerFieldClass, organizerSaveClass } from "@/features/organizers/form-styles";
-import { OrganizerApiError, requestOrganizerApi } from "@/features/organizers/organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 import { eventCategories } from "./catalog";
 import type { ManagedEvent } from "./management";
 
 export function ListingForm({ apiBase, districts, event }: { apiBase: string; districts: string[]; event?: ManagedEvent }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
-  const [error, setError] = useState<OrganizerApiError | null>(null);
+  const [error, setError] = useState<AccountRequestError | null>(null);
   const [saved, setSaved] = useState(false);
 
   function submit(formEvent: FormEvent<HTMLFormElement>) {
@@ -21,7 +21,7 @@ export function ListingForm({ apiBase, districts, event }: { apiBase: string; di
 
     startTransition(async () => {
       try {
-        const response = await requestOrganizerApi(apiBase, event ? `organizer/events/${event.id}` : "organizer/events", {
+        const response = await requestAccountApi(apiBase, event ? `organizer/events/${event.id}` : "organizer/events", {
           method: event ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...fields, revision: event?.revision }),
@@ -34,7 +34,7 @@ export function ListingForm({ apiBase, districts, event }: { apiBase: string; di
           router.replace(`/dashboard/organizer/events/${data.id}`);
         }
       } catch (failure) {
-        setError(failure instanceof OrganizerApiError ? failure : new OrganizerApiError("Couldn’t save the listing. Try again."));
+        setError(failure instanceof AccountRequestError ? failure : new AccountRequestError("Couldn’t save the listing. Try again."));
       }
     });
   }

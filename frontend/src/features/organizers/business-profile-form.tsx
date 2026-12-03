@@ -5,12 +5,12 @@ import { useState, useTransition, type FormEvent } from "react";
 import { eventCategories } from "@/features/events/catalog";
 import type { OrganizerApplication } from "./application";
 import { organizerFieldClass, organizerSaveClass } from "./form-styles";
-import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
 export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerApplication; apiBase: string }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
-  const [error, setError] = useState<OrganizerApiError | null>(null);
+  const [error, setError] = useState<AccountRequestError | null>(null);
   const [saved, setSaved] = useState(false);
   const [details, setDetails] = useState({
     phone: profile.phone ?? "",
@@ -38,7 +38,7 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
 
     startTransition(async () => {
       try {
-        const response = await requestOrganizerApi(apiBase, "organizer/profile", {
+        const response = await requestAccountApi(apiBase, "organizer/profile", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(changes),
@@ -48,7 +48,7 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
         setSaved(true);
         router.refresh();
       } catch (failure) {
-        setError(failure instanceof OrganizerApiError ? failure : new OrganizerApiError("Couldn’t save your business profile. Try again."));
+        setError(failure instanceof AccountRequestError ? failure : new AccountRequestError("Couldn’t save your business profile. Try again."));
       }
     });
   }

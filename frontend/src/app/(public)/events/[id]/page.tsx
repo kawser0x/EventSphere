@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getAvailability } from "@/features/bookings/availability";
+import { BookingForm } from "@/features/bookings/booking-form";
 import { getEvent } from "@/features/events/api";
 import {
   categoryName,
@@ -10,6 +12,9 @@ import {
   formatEventTime,
 } from "@/features/events/catalog";
 import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
+import { organizerSaveClass } from "@/features/organizers/form-styles";
+import { apiUrl } from "@/lib/api-url";
+import { getSession } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }: PageProps<"/events/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -34,6 +39,12 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
   if (!event) notFound();
 
   const ticketed = event.type === "ticketed";
+  const [inventory, session] = await Promise.all([
+    getAvailability(event.id).catch(() => null),
+    getSession().catch(() => null),
+  ]);
+  const customer = session && (session.user.role ?? "user") === "user";
+  const serviceFrom = inventory?.earliest_date ? `${inventory.earliest_date}T00:00:00+06:00` : event.date;
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-16 pt-7 sm:px-8 sm:pt-9 lg:px-12">
@@ -84,9 +95,10 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               </dd>
             </div>
             <div className="py-4">
-              <dt className="text-sm font-medium text-moss">Date and time</dt>
+              <dt className="text-sm font-medium text-moss">{ticketed ? "Date and time" : "Available from"}</dt>
               <dd className="mt-1 font-semibold">
-                <time dateTime={event.date}>{formatEventDate(event.date)} · {formatEventTime(event.date)}</time>
+                {ticketed ? <time dateTime={event.date}>{formatEventDate(event.date)} · {formatEventTime(event.date)}</time>
+                  : <time dateTime={serviceFrom}>{formatEventDate(serviceFrom)}</time>}
                 <span className="block text-sm font-normal text-moss">Dhaka time</span>
               </dd>
             </div>
@@ -104,6 +116,22 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
               </dd>
             </div>
           </dl>
+          <section id="booking" aria-labelledby="booking-title" className="mt-5 scroll-mt-24 space-y-3 border-t border-line pt-5">
+            <h2 id="booking-title" className="text-lg font-semibold">{ticketed ? "Book tickets" : "Book this package"}</h2>
+            {!inventory ? (
+              <p className="text-sm text-moss">We couldn’t load booking availability. Refresh to try again.</p>
+            ) : customer ? (
+              <BookingForm event={{ id: event.id, type: event.type, price: event.price, revision: event.revision }}
+                inventory={inventory} apiBase={apiUrl("").href} />
+            ) : ticketed && !inventory.available ? (
+              <p className="text-sm text-moss">Tickets are currently unavailable.</p>
+            ) : session ? (
+              <p className="text-sm text-moss">Sign in with a customer account to make a booking.</p>
+            ) : (
+              <Link href={`/login?returnTo=${encodeURIComponent(`/events/${event.slug}#booking`)}`}
+                className={`${organizerSaveClass} w-full justify-center`}>Sign in to book</Link>
+            )}
+          </section>
         </aside>
       </div>
     </div>

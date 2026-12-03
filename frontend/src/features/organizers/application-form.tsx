@@ -5,7 +5,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { eventCategories } from "@/features/events/catalog";
 import { documentTypes, type OrganizerApplication } from "./application";
 import { organizerFieldClass, organizerSaveClass } from "./form-styles";
-import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
 export function ApplicationForm({
   apiBase,
@@ -18,7 +18,7 @@ export function ApplicationForm({
 }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
-  const [error, setError] = useState<OrganizerApiError | null>(null);
+  const [error, setError] = useState<AccountRequestError | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,10 +26,10 @@ export function ApplicationForm({
     setError(null);
     startTransition(async () => {
       try {
-        await requestOrganizerApi(apiBase, "organizer/application", { method: "POST", body });
+        await requestAccountApi(apiBase, "organizer/application", { method: "POST", body });
         router.refresh();
       } catch (failure) {
-        setError(failure instanceof OrganizerApiError ? failure : new OrganizerApiError("Could not send the application. Try again."));
+        setError(failure instanceof AccountRequestError ? failure : new AccountRequestError("Could not send the application. Try again."));
       }
     });
   }

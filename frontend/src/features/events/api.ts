@@ -4,7 +4,7 @@ import { cache } from "react";
 import { apiUrl } from "@/lib/api-url";
 import type { CatalogEvent, EventCategory } from "./catalog";
 
-type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity"> & {
+type ApiEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "description" | "category" | "type" | "venue" | "location" | "price" | "capacity" | "revision"> & {
   event_date: string;
   organizer_name: string;
   cover_revision: number | null;

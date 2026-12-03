@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { documentTypes, type OrganizerDocument } from "./application";
-import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
 function DownloadDocument({ document: proof, apiBase }: { document: OrganizerDocument; apiBase: string }) {
   const [busy, setBusy] = useState(false);
@@ -12,12 +12,12 @@ function DownloadDocument({ document: proof, apiBase }: { document: OrganizerDoc
     setBusy(true);
     setError("");
     try {
-      const signed = await requestOrganizerApi(apiBase, `organizer/documents/${proof.id}/url`);
+      const signed = await requestAccountApi(apiBase, `organizer/documents/${proof.id}/url`);
       const { data }: { data: { path: string } } = await signed.json();
       if (!/^files\/[1-9][0-9]{0,19}\.[0-9]{10,11}\.[a-f0-9]{64}$/.test(data.path)) {
         throw new Error("Invalid download path");
       }
-      const response = await requestOrganizerApi(apiBase, data.path);
+      const response = await requestAccountApi(apiBase, data.path);
       const blobUrl = URL.createObjectURL(await response.blob());
       const link = window.document.createElement("a");
       link.href = blobUrl;
@@ -25,7 +25,7 @@ function DownloadDocument({ document: proof, apiBase }: { document: OrganizerDoc
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     } catch (failure) {
-      setError(failure instanceof OrganizerApiError ? failure.message : "Could not download the document. Try again.");
+      setError(failure instanceof AccountRequestError ? failure.message : "Could not download the document. Try again.");
     } finally {
       setBusy(false);
     }

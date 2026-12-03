@@ -11,12 +11,16 @@ export function AuthForm({
   mode,
   googleEnabled,
   googleFailed = false,
+  returnTo,
 }: {
   mode: "login" | "register";
   googleEnabled: boolean;
   googleFailed?: boolean;
+  returnTo?: string;
 }) {
   const registering = mode === "register";
+  const destination = returnTo ?? "/dashboard";
+  const returnQuery = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
   const router = useRouter();
   const [error, setError] = useState(googleFailed ? "Google sign-in couldn’t be completed. Please try again." : "");
   const [pending, setPending] = useState(false);
@@ -49,7 +53,7 @@ export function AuthForm({
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(destination);
       router.refresh();
     } catch {
       setError("We couldn’t reach the sign-in service. Please try again.");
@@ -64,10 +68,12 @@ export function AuthForm({
     setPending(true);
 
     try {
+      const failureParams = new URLSearchParams({ google: "failed" });
+      if (returnTo) failureParams.set("returnTo", returnTo);
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/dashboard",
-        errorCallbackURL: registering ? "/register?google=failed" : "/login?google=failed",
+        callbackURL: destination,
+        errorCallbackURL: `${registering ? "/register" : "/login"}?${failureParams}`,
       });
 
       if (result.error) throw new Error(result.error.message);
@@ -148,7 +154,7 @@ export function AuthForm({
 
       <p className="mt-6 border-t border-line pt-5 text-sm text-moss">
         {registering ? "Already have an account? " : "New to EventSphere? "}
-        <Link href={registering ? "/login" : "/register"} className="font-semibold text-forest underline underline-offset-4">
+        <Link href={`${registering ? "/login" : "/register"}${returnQuery}`} className="font-semibold text-forest underline underline-offset-4">
           {registering ? "Sign in" : "Create an account"}
         </Link>
       </p>

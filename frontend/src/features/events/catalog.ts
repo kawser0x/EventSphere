@@ -20,6 +20,7 @@ export type CatalogEvent = {
   location: string;
   price: string;
   capacity: number;
+  revision: number;
   organizer: string;
   description: string;
   image: string;
@@ -46,5 +47,7 @@ export function formatEventTime(date: string) {
 }
 
 export function formatEventPrice(amount: string) {
-  return `৳${taka.format(Number(amount))}`;
+  const [whole, fraction = ""] = amount.split(".");
+  const decimals = fraction.replace(/0+$/, "");
+  return `৳${taka.format(BigInt(whole))}${decimals ? `.${decimals}` : ""}`;
 }

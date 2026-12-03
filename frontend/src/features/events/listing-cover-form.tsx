@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { organizerFieldClass, organizerSaveClass } from "@/features/organizers/form-styles";
-import { OrganizerApiError, requestOrganizerApi } from "@/features/organizers/organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 import type { ManagedEvent } from "./management";
 
 export function ListingCoverForm({ apiBase, event }: { apiBase: string; event: ManagedEvent }) {
@@ -27,12 +27,12 @@ export function ListingCoverForm({ apiBase, event }: { apiBase: string; event: M
 
     startTransition(async () => {
       try {
-        await requestOrganizerApi(apiBase, `organizer/events/${event.id}/cover`, { method: "POST", body });
+        await requestAccountApi(apiBase, `organizer/events/${event.id}/cover`, { method: "POST", body });
         form.reset();
         setSaved(true);
         router.refresh();
       } catch (failure) {
-        setError(failure instanceof OrganizerApiError ? failure.message : "Couldn’t upload the cover. Try again.");
+        setError(failure instanceof AccountRequestError ? failure.message : "Couldn’t upload the cover. Try again.");
       }
     });
   }

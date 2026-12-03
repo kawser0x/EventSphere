@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { OrganizerApiError, requestOrganizerApi } from "./organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
 export function ReviewForm({
   apiBase, path, expected,
@@ -20,14 +20,14 @@ export function ReviewForm({
     setError("");
     startTransition(async () => {
       try {
-        await requestOrganizerApi(apiBase, path, {
+        await requestAccountApi(apiBase, path, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status, ...expected, reason }),
         });
         router.refresh();
       } catch (failure) {
-        setError(failure instanceof OrganizerApiError ? failure.fields.reason ?? failure.message : "Could not save the decision. Try again.");
+        setError(failure instanceof AccountRequestError ? failure.fields.reason ?? failure.message : "Could not save the decision. Try again.");
       }
     });
   }

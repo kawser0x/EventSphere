@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { OrganizerApiError, requestOrganizerApi } from "@/features/organizers/organizer-api";
+import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
 export function CoverPreview({ apiBase, path, title }: { apiBase: string; path: string; title: string }) {
   const [source, setSource] = useState("");
@@ -14,12 +14,12 @@ export function CoverPreview({ apiBase, path, title }: { apiBase: string; path: 
     setLoading(true);
     setError("");
     try {
-      const response = await requestOrganizerApi(apiBase, path);
+      const response = await requestAccountApi(apiBase, path);
       const blob = await response.blob();
       if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type)) throw new Error("Unexpected cover image");
       setSource(URL.createObjectURL(blob));
     } catch (failure) {
-      setError(failure instanceof OrganizerApiError ? failure.message : "Couldn’t load the cover. Try again.");
+      setError(failure instanceof AccountRequestError ? failure.message : "Couldn’t load the cover. Try again.");
     } finally {
       setLoading(false);
     }
