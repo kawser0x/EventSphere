@@ -26,6 +26,7 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of frontend origins, includ
 | `GET /api/v1/events/{id}` | An approved event, looked up by numeric ID or slug. |
 | `GET /api/v1/events/{slug}/cover/{revision}` | Cover image for the current approved revision. |
 | `GET /api/v1/events/{id}/availability` | Ticket inventory or the earliest service date. Use `date=YYYY-MM-DD` to check a service day. |
+| `GET /api/v1/events/{id}/reviews` | Published reviews for a public listing and the organizer’s average rating and review count. Accepts `page`. |
 
 Try [the health endpoint](http://127.0.0.1:8080/api/v1/health) or [the event list filtered by location and price](http://127.0.0.1:8080/api/v1/events?location=Dhaka&max_price=2000).
 
@@ -46,6 +47,15 @@ Send a Better Auth JWT in the `Authorization: Bearer <token>` header. The API ve
 | `GET /api/v1/organizer/bookings` | Organizer. Paginated bookings on their listings. |
 | `PATCH /api/v1/organizer/bookings/{id}/complete` | Approved organizer. Completes a confirmed booking on their listing once its scheduled time arrives. |
 | `GET /api/v1/admin/bookings` | Admin. Paginated booking overview. |
+| `GET /api/v1/reviews/booking/{id}` | Customer. Returns their booking’s eligibility and current review. |
+| `POST /api/v1/reviews` | Customer. Reviews their completed `booking_id` with `rating` from 1 to 5 and an optional `comment` up to 1,000 characters. |
+| `PATCH /api/v1/reviews/{id}` | Review author. Send the current `revision`, `rating`, and optional `comment`. |
+| `DELETE /api/v1/reviews/{id}` | Review author. Send the current `revision` to remove the review. |
+| `GET /api/v1/admin/reviews` | Admin. Lists reviews by `status` (`published` or `hidden`) and `page`. |
+| `PATCH /api/v1/admin/reviews/{id}/status` | Admin. Send `revision` and `status` (`hidden` or `published`). Hiding requires a `reason` of up to 500 characters. |
+| `GET /api/v1/saved-events` | Customer. Their saved listings, with `page` pagination. |
+| `GET /api/v1/saved-events/{id}` | Customer. Returns whether they saved the listing. |
+| `POST /api/v1/saved-events/{id}`, `DELETE /api/v1/saved-events/{id}` | Customer. Saves a published listing or removes their bookmark. |
 | `GET /api/v1/admin/stats` | Active admin session. Returns counts of registered users and pending events and organizers. |
 | `GET /api/v1/organizer/application` | Organizer. Returns the current application, its document metadata, and the district options. |
 | `POST /api/v1/organizer/application` | Organizer. Submits a multipart form for a new or rejected application. Supply business name, phone, district, address, category specialization, and at least one of `documents[trade_license]` and `documents[business_proof]`. |
@@ -75,6 +85,12 @@ Event covers are stored in MySQL. Set `max_allowed_packet` above the 3 MB upload
 The API calculates BDT prices from the approved listing. Tickets are priced per seat and use the published time in Dhaka. Services use the package price and reserve a future Dhaka calendar day at or after the listed date. A service listing can have one active reservation per date. Customers can cancel before the ticket start or the start of the reserved service day.
 
 Inventory changes serialize on the listing row. Cancelling a listing cancels its confirmed bookings in the same transaction. While a confirmed or completed booking exists, the listing's type, schedule, venue, location, price, and capacity are locked. Booking records preserve the booked schedule and price. The customer confirmation records a reservation.
+
+## Reviews and saved events
+
+Each completed booking can be reviewed once. Authors can edit or remove their review. Removal clears the rating and comment and retains a record that the booking was reviewed. An admin can hide a review with a reason and later restore it. Hidden reviews stay hidden after an edit and are excluded from public lists and ratings. Changes to an older revision return `409`.
+
+A bookmark is unique to a customer and listing. When a saved listing becomes unavailable, the customer can still remove the bookmark from their list.
 
 ## Organizer documents
 

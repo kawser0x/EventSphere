@@ -15,8 +15,9 @@ final class EventRepository
         e.venue, e.district, e.location, e.price, e.capacity, e.is_featured, e.revision, o.business_name AS organizer_name,
         CASE WHEN EXISTS (SELECT 1 FROM event_covers cover WHERE cover.event_id = e.id) THEN e.revision END AS cover_revision';
 
-    private const PUBLIC_CATALOG = " FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id
-        WHERE e.status = 'approved' AND o.verification_status = 'approved'";
+    public const PUBLIC_VISIBILITY = "e.status = 'approved' AND o.verification_status = 'approved'";
+    public const PUBLIC_CATALOG = ' FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id WHERE '
+        . self::PUBLIC_VISIBILITY;
 
     public function __construct(private readonly PDO $connection)
     {
