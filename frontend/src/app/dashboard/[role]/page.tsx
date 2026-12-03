@@ -31,11 +31,21 @@ export default async function RoleDashboard({ params, searchParams }: PageProps<
         <p className="mt-1 break-words text-sm text-moss">{profile.email}</p>
         <div className="mt-5"><SignOutButton /></div>
       </section>
+      {role === "user" && (
+        <Link href="/dashboard/user/bookings" className="mt-6 inline-flex rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
+          My bookings
+        </Link>
+      )}
       {role === "admin" && (
         <>
-          <Link href="/dashboard/admin/events" className="mt-6 inline-flex rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
-            Listing reviews
-          </Link>
+          <nav aria-label="Admin dashboard sections" className="mt-6 flex flex-wrap gap-3">
+            <Link href="/dashboard/admin/events" className="rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-white hover:bg-deep-forest">
+              Listing reviews
+            </Link>
+            <Link href="/dashboard/admin/bookings" className="rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-forest/50">
+              All bookings
+            </Link>
+          </nav>
           <OrganizerReviewSection filters={await searchParams} />
         </>
       )}

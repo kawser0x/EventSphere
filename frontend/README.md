@@ -26,6 +26,12 @@ An approved organizer can open **Manage listings** in their dashboard to create 
 
 Admins review submissions from **Listing reviews** in their dashboard. Approval publishes the listing to Explore. A rejected listing shows the review feedback to its owner, and a new edit or cover upload sends it back to review.
 
+## Bookings
+
+Customers can book seats or reserve a future date from a published listing and open **My bookings** to view or cancel their reservations. Ticket prices are calculated per seat. Service bookings use the package price and a Dhaka calendar date.
+
+Organizers open **Bookings** in their dashboard to view reservations on their listings and mark them completed once their scheduled time arrives. Admins can open **All bookings** to see reservations across the marketplace.
+
 First, run the development server:
 
 ```bash

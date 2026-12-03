@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import Link from "next/link";
 
 const sections = [
   { id: "overview", name: "Overview" },
@@ -32,6 +33,11 @@ export function OrganizerNavigation({ approved, mobile = false }: { approved: bo
           {name}
         </a>
       ))}
+      <Link href="/dashboard/organizer/bookings"
+        className={`flex items-center gap-3 rounded-lg font-medium text-moss outline-offset-2 hover:bg-cream-shade focus-visible:outline-2 focus-visible:outline-forest ${mobile ? "px-3 py-2 text-xs sm:text-sm" : "px-3 py-2.5 text-sm"}`}>
+        {!mobile && <span aria-hidden="true" className="size-1.5 rounded-full bg-sage" />}
+        Bookings
+      </Link>
     </nav>
   );
 }
