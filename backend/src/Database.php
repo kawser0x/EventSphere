@@ -38,11 +38,21 @@ final class Database
         }
 
         $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $settings['host'], $port, $settings['name']);
-        $connection = new PDO($dsn, $settings['user'], $settings['pass'], [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
+        ];
+        $sslCaFile = $settings['ssl_ca_file'] ?? '';
+        if ($sslCaFile !== '') {
+            if (!is_file($sslCaFile) || !is_readable($sslCaFile)) {
+                throw new RuntimeException('DB_SSL_CA_FILE must point to a readable certificate bundle.');
+            }
+            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCaFile;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+        }
+
+        $connection = new PDO($dsn, $settings['user'], $settings['pass'], $options);
         $connection->exec("SET time_zone = '+00:00'");
 
         return $connection;

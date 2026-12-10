@@ -4,17 +4,13 @@ import { admin, jwt } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createPool } from "mysql2/promise";
 import { isValidNewPassword, minimumPasswordLength, passwordRequirements } from "../features/auth/password-policy";
+import { databaseOptions } from "./database-options.mjs";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const google = googleClientId && googleClientSecret ? { clientId: googleClientId, clientSecret: googleClientSecret } : undefined;
 const database = createPool({
-  host: process.env.DB_HOST ?? "127.0.0.1",
-  port: Number(process.env.DB_PORT ?? 3306),
-  database: process.env.DB_NAME ?? "eventsphere",
-  user: process.env.DB_USER ?? "eventsphere",
-  password: process.env.DB_PASS ?? "",
-  timezone: "Z",
+  ...databaseOptions(process.env),
   connectionLimit: 5,
 });
 

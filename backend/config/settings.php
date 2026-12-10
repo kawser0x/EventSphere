@@ -24,6 +24,7 @@ return [
         'name' => $env('DB_NAME', 'eventsphere'),
         'user' => $env('DB_USER', 'eventsphere'),
         'pass' => $env('DB_PASS', ''),
+        'ssl_ca_file' => $env('DB_SSL_CA_FILE', ''),
     ],
     'jwt' => [
         'issuer' => $env('JWT_ISSUER', 'http://localhost:3000'),

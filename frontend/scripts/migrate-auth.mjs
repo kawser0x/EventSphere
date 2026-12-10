@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { createConnection } from "mysql2/promise";
+import { databaseOptions } from "../src/lib/database-options.mjs";
 
 const envFiles = [".env", ".env.local"];
 const localSettings = Object.assign({}, ...envFiles.filter(existsSync).map((file) => parseEnv(readFileSync(file, "utf8"))));
@@ -13,14 +14,7 @@ const migration = spawnSync(process.execPath, [
 if (migration.error) throw migration.error;
 if (migration.status !== 0) process.exit(migration.status ?? 1);
 
-const database = await createConnection({
-  host: env.DB_HOST ?? "127.0.0.1",
-  port: Number(env.DB_PORT ?? 3306),
-  database: env.DB_NAME ?? "eventsphere",
-  user: env.DB_USER ?? "eventsphere",
-  password: env.DB_PASS ?? "",
-  timezone: "Z",
-});
+const database = await createConnection(databaseOptions(env));
 
 try {
   // Older MariaDB versions add implicit zero defaults to TIMESTAMP columns without explicit NULL.
