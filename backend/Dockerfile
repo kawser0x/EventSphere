@@ -5,7 +5,10 @@ FROM php:8.4-apache-bookworm
 ENV PORT=10000
 WORKDIR /var/www/html
 
-RUN docker-php-ext-install pdo_mysql \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install pdo_mysql \
     && printf 'Listen ${PORT}\n' > /etc/apache2/ports.conf \
     && printf 'upload_max_filesize=5M\npost_max_size=12M\n' > /usr/local/etc/php/conf.d/uploads.ini
 
