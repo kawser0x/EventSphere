@@ -8,16 +8,12 @@ use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Repositories\EventCoverRepository;
 use EventSphere\Repositories\EventManagementRepository;
-use finfo;
+use EventSphere\UploadedImage;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Message\UploadedFileInterface;
 
 final class EventCoverController
 {
-    private const MAX_BYTES = 3 * 1024 * 1024;
-    private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
     public function __construct(private readonly array $database)
     {
     }
@@ -27,11 +23,11 @@ final class EventCoverController
         $connection = Database::connect($this->database);
         $events = new EventManagementRepository($connection);
         $id = $args['id'];
-        $owner = $request->getAttribute('auth.user')['id'];
-        if ($events->owned($owner, $id) === null) {
+        $actor = $request->getAttribute('auth.user');
+        if ($events->find($actor, $id) === null) {
             return $this->error($response, 404, 'event_not_found', 'Listing not found.');
         }
-        if (!$events->canManage($owner)) {
+        if ($actor['role'] !== 'admin' && !$events->canManage($actor['id'])) {
             return $this->error($response, 403, 'verification_required', 'Get your organizer account verified to manage listings.');
         }
 
@@ -43,33 +39,16 @@ final class EventCoverController
             return $this->error($response, 422, 'invalid_revision', 'Reload the listing and try again.');
         }
 
-        $file = $request->getUploadedFiles()['cover'] ?? null;
-        if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK
-            || !is_int($file->getSize()) || $file->getSize() < 1 || $file->getSize() > self::MAX_BYTES) {
-            return $this->invalidFile($response);
+        $image = UploadedImage::read($request->getUploadedFiles()['cover'] ?? null);
+        if ($image === null) {
+            return $this->error($response, 422, 'invalid_cover', UploadedImage::RULES);
         }
 
-        $stream = $file->getStream();
-        try {
-            $bytes = $stream->getContents();
-        } finally {
-            $stream->close();
-        }
-        if (strlen($bytes) !== $file->getSize()) {
-            return $this->invalidFile($response);
-        }
-        $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
-        $size = @getimagesizefromstring($bytes);
-        if (!in_array($mime, self::TYPES, true) || $size === false || $mime !== $size['mime']
-            || $size[0] < 1 || $size[1] < 1 || $size[0] > 6000 || $size[1] > 6000 || $size[0] * $size[1] > 24000000) {
-            return $this->invalidFile($response);
-        }
-
-        if (!(new EventCoverRepository($connection))->replace($id, $owner, $revision, $mime, $bytes)) {
+        if (!(new EventCoverRepository($connection))->replace($id, $actor, $revision, $image['mime_type'], $image['content'])) {
             return $this->error($response, 409, 'listing_changed', 'This listing changed or can no longer be updated. Refresh and try again.');
         }
 
-        return JsonResponse::write($response, ['data' => $events->owned($owner, $id)])
+        return JsonResponse::write($response, ['data' => $events->find($actor, $id)])
             ->withHeader('Cache-Control', 'private, no-store');
     }
 
@@ -89,7 +68,7 @@ final class EventCoverController
 
     private function image(ResponseInterface $response, ?array $cover): ResponseInterface
     {
-        if ($cover === null || !in_array($cover['mime_type'], self::TYPES, true)) {
+        if ($cover === null || !in_array($cover['mime_type'], UploadedImage::TYPES, true)) {
             return $this->error($response, 404, 'cover_not_found', 'Cover image not found.');
         }
         $response->getBody()->write($cover['content']);
@@ -97,11 +76,6 @@ final class EventCoverController
         return $response->withHeader('Content-Type', $cover['mime_type'])
             ->withHeader('Content-Length', (string) strlen($cover['content']))
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    private function invalidFile(ResponseInterface $response): ResponseInterface
-    {
-        return $this->error($response, 422, 'invalid_cover', 'Choose a JPEG, PNG, or WebP image up to 3 MB and 24 megapixels, with sides no longer than 6000 pixels.');
     }
 
     private function error(ResponseInterface $response, int $status, string $code, string $message): ResponseInterface

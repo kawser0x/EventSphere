@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
+import { SiteFrame } from "@/components/layout/site-frame";
 import { getSession } from "@/lib/auth-session";
+import { themeInitializationScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,21 +12,26 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const session = await getSession().catch(() => null);
+  const account = session ? {
+    firstName: session.user.name.trim().split(/\s+/u)[0] || "Account",
+    image: session.user.image,
+  } : null;
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitializationScript }} />
+      </head>
       <body id="site-top" className="flex min-h-dvh flex-col bg-cream text-forest antialiased">
         <a
           href="#main-content"
-          className="sr-only rounded-lg bg-forest px-4 py-2 text-cream focus:not-sr-only focus:fixed focus:left-5 focus:top-3 focus:z-30"
+          className="sr-only rounded-lg bg-brand px-4 py-2 text-on-brand focus:not-sr-only focus:fixed focus:left-5 focus:top-3 focus:z-30"
         >
           Skip to content
         </a>
-        <Navbar signedIn={Boolean(session)} />
-        <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-24">
+        <SiteFrame account={account} organizer={session?.user.role === "organizer"} footer={<Footer />}>
           {children}
-        </main>
-        <Footer />
+        </SiteFrame>
       </body>
     </html>
   );

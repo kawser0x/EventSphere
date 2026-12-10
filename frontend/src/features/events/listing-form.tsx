@@ -7,7 +7,9 @@ import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client
 import { eventCategories } from "./catalog";
 import type { ManagedEvent } from "./management";
 
-export function ListingForm({ apiBase, districts, event }: { apiBase: string; districts: string[]; event?: ManagedEvent }) {
+export function ListingForm({ apiBase, districts, event, scope = "organizer", organizerId }: {
+  apiBase: string; districts: string[]; event?: ManagedEvent; scope?: "organizer" | "admin"; organizerId?: string;
+}) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<AccountRequestError | null>(null);
@@ -21,17 +23,18 @@ export function ListingForm({ apiBase, districts, event }: { apiBase: string; di
 
     startTransition(async () => {
       try {
-        const response = await requestAccountApi(apiBase, event ? `organizer/events/${event.id}` : "organizer/events", {
-          method: event ? "PATCH" : "POST",
+        const path = `${scope}/events`;
+        const response = await requestAccountApi(apiBase, event ? `${path}/${event.id}` : path, {
+          method: event ? (scope === "admin" ? "PUT" : "PATCH") : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...fields, revision: event?.revision }),
+          body: JSON.stringify({ ...fields, revision: event?.revision, organizer_id: organizerId }),
         });
         if (event) {
           setSaved(true);
           router.refresh();
         } else {
           const { data }: { data: ManagedEvent } = await response.json();
-          router.replace(`/dashboard/organizer/events/${data.id}`);
+          router.replace(`/dashboard/${scope}/events/${data.id}`);
         }
       } catch (failure) {
         setError(failure instanceof AccountRequestError ? failure : new AccountRequestError("Couldn’t save the listing. Try again."));
@@ -52,7 +55,7 @@ export function ListingForm({ apiBase, districts, event }: { apiBase: string; di
       <div className={`grid min-w-0 gap-1.5 text-sm ${wide ? "sm:col-span-2" : ""}`}>
         <label htmlFor={`listing-${name}`} className="font-medium">{label}</label>
         {child}
-        {error?.fields[name] && <p id={`listing-error-${name}`} className="text-red-700">{error.fields[name]}</p>}
+        {error?.fields[name] && <p id={`listing-error-${name}`} className="text-danger">{error.fields[name]}</p>}
       </div>
     );
   }
@@ -85,10 +88,12 @@ export function ListingForm({ apiBase, districts, event }: { apiBase: string; di
         {field("price", "Price (BDT)", <input {...control("price")} inputMode="decimal" defaultValue={event?.price} maxLength={13} />)}
         {field("capacity", "Seats or guest capacity", <input {...control("capacity")} type="number" min={1} max={1000000} step={1} defaultValue={event?.capacity} />)}
         {field("description", "Description", <textarea {...control("description")} rows={6} defaultValue={event?.description} maxLength={4000} />, true)}
-        {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error.fields.revision ?? error.message}</p>}
-        {saved && <p role="status" className="text-sm font-medium text-forest sm:col-span-2">Changes submitted for review.</p>}
+        {error && <p role="alert" className="text-sm text-danger sm:col-span-2">{error.fields.revision ?? error.fields.organizer_id ?? error.message}</p>}
+        {saved && <p role="status" className="text-sm font-medium text-forest sm:col-span-2">{scope === "admin" ? "Changes saved." : "Changes submitted for review."}</p>}
         <div className="sm:col-span-2">
-          <button className={organizerSaveClass}>{busy ? "Submitting…" : event ? "Save for review" : "Submit for review"}</button>
+          <button className={organizerSaveClass}>
+            {busy ? "Saving…" : event && scope === "admin" ? "Save changes" : event ? "Save for review" : "Submit for review"}
+          </button>
         </div>
       </fieldset>
     </form>

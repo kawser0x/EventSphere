@@ -26,7 +26,7 @@ export default async function EditOrganizerEventPage({ params }: PageProps<"/das
   const apiBase = apiUrl("").href;
 
   return (
-    <div className="min-h-[70dvh] bg-[#f2f5ee]">
+    <div className="min-h-[70dvh] bg-workspace">
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-8">
         <Link href="/dashboard/organizer/events" className="text-sm font-medium underline underline-offset-4">Back to listings</Link>
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -35,13 +35,13 @@ export default async function EditOrganizerEventPage({ params }: PageProps<"/das
         </header>
         {event?.status === "approved" && <Link href={`/events/${event.slug}`} className="block text-sm font-medium underline underline-offset-4">View published listing</Link>}
         {event?.rejection_reason && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <div className="rounded-xl border border-danger-border bg-danger-surface p-4 text-sm text-danger">
             <p className="font-semibold">Review feedback</p>
             <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{event.rejection_reason}</p>
           </div>
         )}
-        <section aria-label="Listing details" className="rounded-2xl border border-line bg-white p-5 sm:p-7">
-          {!event || !result ? <p role="alert" className="text-sm text-red-700">We couldn’t load the listing. Refresh to try again.</p> : editable ? (
+        <section aria-label="Listing details" className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+          {!event || !result ? <p role="alert" className="text-sm text-danger">We couldn’t load the listing. Refresh to try again.</p> : editable ? (
             <>
               {event.status === "approved" && <p className="mb-4 text-sm text-moss">Saving changes sends this listing back to review.</p>}
               <ListingForm apiBase={apiBase} districts={result.meta.districts} event={event} />
@@ -54,7 +54,7 @@ export default async function EditOrganizerEventPage({ params }: PageProps<"/das
           )}
         </section>
         {event && (editable || Boolean(event.cover_revision)) && (
-          <section aria-labelledby="cover-heading" className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-7">
+          <section aria-labelledby="cover-heading" className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-7">
             <h2 id="cover-heading" className="text-lg font-semibold">Listing cover</h2>
             {event.cover_revision && <CoverPreview key={event.cover_revision} apiBase={apiBase} path={`organizer/events/${event.id}/cover`} title={event.title} />}
             {editable && <ListingCoverForm apiBase={apiBase} event={event} />}

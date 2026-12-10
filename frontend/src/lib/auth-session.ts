@@ -1,7 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { forbidden, unauthorized } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
 
@@ -31,12 +31,12 @@ export const getSession = cache(async () => {
   return session;
 });
 
-export async function requireDashboardSession() {
+export async function requireDashboardSession(requiredRole?: AccountRole) {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) unauthorized();
 
   const role = session.user.role ?? "user";
-  if (!isAccountRole(role)) notFound();
+  if (!isAccountRole(role) || (requiredRole && role !== requiredRole)) forbidden();
 
   return { session, role };
 }

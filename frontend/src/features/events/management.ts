@@ -7,6 +7,7 @@ export type ManagedEvent = Pick<CatalogEvent, "id" | "slug" | "title" | "descrip
   district: string;
   event_date: string;
   organizer_name: string;
+  organizer_verified: boolean;
   status: ManagedEventStatus;
   revision: number;
   reviewed_at: string | null;

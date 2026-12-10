@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { eventCategories } from "@/features/events/catalog";
-import type { OrganizerApplication } from "./application";
+import { organizerCategories, type OrganizerApplication } from "./application";
+import { OrganizerCategoryFields } from "./category-fields";
 import { organizerFieldClass, organizerSaveClass } from "./form-styles";
 import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
@@ -14,11 +14,11 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
   const [saved, setSaved] = useState(false);
   const [details, setDetails] = useState({
     phone: profile.phone ?? "",
-    category_specialization: profile.category_specialization ?? "",
+    category_specializations: organizerCategories(profile),
     bio: profile.bio ?? "",
   });
 
-  function edit(field: keyof typeof details, value: string) {
+  function edit<Field extends keyof typeof details>(field: Field, value: (typeof details)[Field]) {
     setDetails((current) => ({ ...current, [field]: value }));
     setSaved(false);
     setError(null);
@@ -28,9 +28,12 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
     event.preventDefault();
     setError(null);
     setSaved(false);
-    const changes = Object.fromEntries(
-      Object.entries(details).filter(([field, value]) => value !== (profile[field as keyof typeof details] ?? "")),
-    );
+    const changes = {
+      ...(details.phone !== (profile.phone ?? "") && { phone: details.phone }),
+      ...(details.bio !== (profile.bio ?? "") && { bio: details.bio }),
+      ...(details.category_specializations.join(",") !== organizerCategories(profile).join(",")
+        && { category_specializations: details.category_specializations }),
+    };
     if (Object.keys(changes).length === 0) {
       setSaved(true);
       return;
@@ -44,7 +47,7 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
           body: JSON.stringify(changes),
         });
         const { data }: { data: OrganizerApplication } = await response.json();
-        setDetails({ phone: data.phone ?? "", category_specialization: data.category_specialization ?? "", bio: data.bio ?? "" });
+        setDetails({ phone: data.phone ?? "", category_specializations: organizerCategories(data), bio: data.bio ?? "" });
         setSaved(true);
         router.refresh();
       } catch (failure) {
@@ -55,7 +58,7 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
 
   function fieldError(field: keyof typeof details) {
     return error?.fields[field] && (
-      <p id={`business-profile-error-${field}`} className="text-sm text-red-700">{error.fields[field]}</p>
+      <p id={`business-profile-error-${field}`} className="text-sm text-danger">{error.fields[field]}</p>
     );
   }
 
@@ -66,28 +69,21 @@ export function BusinessProfileForm({ profile, apiBase }: { profile: OrganizerAp
   return (
     <form onSubmit={save} className="mt-5">
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5 text-sm">
+        <div className="grid gap-1.5 text-sm sm:col-span-2">
           <label htmlFor="business-profile-phone" className="font-medium">Business phone</label>
           <input id="business-profile-phone" type="tel" autoComplete="tel" maxLength={24} required className={organizerFieldClass}
             value={details.phone} onChange={(event) => edit("phone", event.target.value)} {...fieldAccessibility("phone")} />
           {fieldError("phone")}
         </div>
-        <div className="grid gap-1.5 text-sm">
-          <label htmlFor="business-profile-category" className="font-medium">Event specialty</label>
-          <select id="business-profile-category" required className={organizerFieldClass} value={details.category_specialization}
-            onChange={(event) => edit("category_specialization", event.target.value)} {...fieldAccessibility("category_specialization")}>
-            <option value="">Select a category</option>
-            {eventCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          {fieldError("category_specialization")}
-        </div>
+        <OrganizerCategoryFields id="business-profile-categories" selected={details.category_specializations}
+          onChange={(categories) => edit("category_specializations", categories)} error={error?.fields.category_specializations} />
         <div className="grid gap-1.5 text-sm sm:col-span-2">
           <label htmlFor="business-profile-bio" className="font-medium">About your business</label>
           <textarea id="business-profile-bio" rows={4} maxLength={600} className={organizerFieldClass}
             value={details.bio} onChange={(event) => edit("bio", event.target.value)} {...fieldAccessibility("bio")} />
           {fieldError("bio")}
         </div>
-        {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error.message}</p>}
+        {error && <p role="alert" className="text-sm text-danger sm:col-span-2">{error.message}</p>}
         {saved && <p role="status" className="text-sm font-medium text-forest sm:col-span-2">Business profile saved.</p>}
         <div className="sm:col-span-2">
           <button className={organizerSaveClass}>

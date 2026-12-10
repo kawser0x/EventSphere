@@ -1,4 +1,4 @@
-export type BookingStatus = "confirmed" | "completed" | "cancelled";
+export type BookingStatus = keyof typeof bookingStatuses;
 
 export type Booking = {
   id: string;
@@ -14,6 +14,7 @@ export type Booking = {
   status: BookingStatus;
   is_public: boolean;
   can_cancel: boolean;
+  can_confirm: boolean;
   can_complete: boolean;
   cancellation_reason: string | null;
 };
@@ -27,9 +28,11 @@ export type Availability = {
 };
 
 export const bookingStatuses = {
-  confirmed: { label: "Confirmed", style: "border-emerald-200 bg-emerald-50 text-emerald-900" },
+  pending: { label: "Pending", style: "border-warning-border bg-warning-surface text-warning" },
+  confirmed: { label: "Confirmed", style: "border-success-border bg-success-surface text-success" },
+  rejected: { label: "Rejected", style: "border-danger-border bg-danger-surface text-danger" },
   completed: { label: "Completed", style: "border-line bg-cream-shade text-forest" },
-  cancelled: { label: "Cancelled", style: "border-red-200 bg-red-50 text-red-800" },
+  cancelled: { label: "Cancelled", style: "border-danger-border bg-danger-surface text-danger" },
 } as const;
 
 export function bookingTotal(price: string, quantity: number) {

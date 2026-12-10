@@ -1,3 +1,4 @@
+import type { Booking } from "@/features/bookings/booking";
 import type { EventCategory } from "@/features/events/catalog";
 
 export const applicationStatuses = {
@@ -7,9 +8,9 @@ export const applicationStatuses = {
 } as const;
 
 export const applicationStatusStyles = {
-  pending: "border-amber-200 bg-amber-50 text-amber-900",
-  approved: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  rejected: "border-red-200 bg-red-50 text-red-800",
+  pending: "border-warning-border bg-warning-surface text-warning",
+  approved: "border-success-border bg-success-surface text-success",
+  rejected: "border-danger-border bg-danger-surface text-danger",
 } as const;
 
 export const documentTypes = {
@@ -18,6 +19,11 @@ export const documentTypes = {
 } as const;
 
 export type ApplicationStatus = keyof typeof applicationStatuses;
+export type OrganizerCategory = EventCategory["id"];
+
+export function organizerCategories(profile: { category_specialization: OrganizerCategory | null; category_specializations?: OrganizerCategory[] } | null) {
+  return profile?.category_specializations ?? (profile?.category_specialization ? [profile.category_specialization] : []);
+}
 
 export type OrganizerDocument = {
   id: string;
@@ -31,7 +37,8 @@ export type OrganizerApplication = {
   phone: string | null;
   district: string | null;
   address: string | null;
-  category_specialization: EventCategory["id"] | null;
+  category_specialization: OrganizerCategory | null;
+  category_specializations?: OrganizerCategory[];
   bio: string | null;
   verification_status: ApplicationStatus;
   submitted_at: string | null;
@@ -42,7 +49,7 @@ export type OrganizerApplication = {
 
 export type ApplicationResponse = {
   data: OrganizerApplication | null;
-  meta: { districts: string[] };
+  meta: { districts: string[]; logo_path?: string | null };
 };
 
 export type ReviewQueueResponse = {
@@ -52,6 +59,10 @@ export type ReviewQueueResponse = {
 
 export type OrganizerOverview = {
   counts: { total: number; published: number; pending: number };
+  bookings: {
+    counts: { pending: number; upcoming: number };
+    pending_requests: Booking[];
+  };
   recent_events: {
     id: string;
     slug: string;

@@ -61,7 +61,10 @@ final class OrganizerRepository
                         (business_name, phone, district, address, category_specialization, user_id, slug, submitted_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
                     SQL);
-                $insert->execute([...array_values($fields), $userId, 'organizer-' . bin2hex(random_bytes(16))]);
+                $insert->execute([
+                    $fields['business_name'], $fields['phone'], $fields['district'], $fields['address'],
+                    $fields['category_specialization'], $userId, 'organizer-' . bin2hex(random_bytes(16)),
+                ]);
                 $id = $this->connection->lastInsertId();
             } else {
                 $id = $current['id'];
@@ -72,7 +75,10 @@ final class OrganizerRepository
                         reviewed_at = NULL, reviewed_by = NULL, rejection_reason = NULL
                     WHERE id = ?
                     SQL);
-                $update->execute([...array_values($fields), $id]);
+                $update->execute([
+                    $fields['business_name'], $fields['phone'], $fields['district'], $fields['address'],
+                    $fields['category_specialization'], $id,
+                ]);
                 $old = $this->connection->prepare('SELECT storage_name FROM organizer_documents WHERE organizer_id = ?');
                 $old->execute([$id]);
                 $oldNames = $old->fetchAll(PDO::FETCH_COLUMN);
@@ -216,6 +222,16 @@ final class OrganizerRepository
                 $profile[$field] = str_replace(' ', 'T', $profile[$field]) . 'Z';
             }
         }
+
+        return self::formatCategories($profile);
+    }
+
+    public static function formatCategories(array $profile): array
+    {
+        $stored = $profile['category_specialization'];
+        $categories = $stored === null || $stored === '' ? [] : explode(',', $stored);
+        $profile['category_specialization'] = $categories[0] ?? null;
+        $profile['category_specializations'] = $categories;
 
         return $profile;
     }

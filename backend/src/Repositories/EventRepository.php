@@ -19,6 +19,7 @@ final class EventRepository
     public const PUBLIC_VISIBILITY = "e.status = 'approved' AND o.verification_status = 'approved'";
     private const CATALOG_JOIN = ' FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id';
     public const PUBLIC_CATALOG = self::CATALOG_JOIN . ' WHERE ' . self::PUBLIC_VISIBILITY;
+    private const GROUP_TOTAL = "CASE WHEN e.type = 'ticketed' THEN e.price * CAST(%s AS UNSIGNED) ELSE e.price END";
     public const SORTS = [
         'date_asc' => 'e.event_date, e.id',
         'price_asc' => 'e.price, e.event_date, e.id',
@@ -32,6 +33,7 @@ final class EventRepository
     public function paginate(array $filters, int $page, int $perPage): array
     {
         $sort = $filters['sort'] ?? 'date_asc';
+        $aboveBudget = $filters['above_budget'] ?? false;
         $hasRatings = isset($filters['min_rating']) || $sort === 'rating_desc';
         $ratingsJoin = $hasRatings ? ' LEFT JOIN (' . ReviewRepository::ORGANIZER_RATINGS . ') stats ON stats.organizer_id = o.id' : '';
         $where = ' WHERE ' . self::PUBLIC_VISIBILITY;
@@ -51,6 +53,10 @@ final class EventRepository
             $where .= ' AND e.category = :category';
             $params['category'] = $filters['category'];
         }
+        if (isset($filters['event_type'])) {
+            $where .= ' AND e.type = :event_type';
+            $params['event_type'] = $filters['event_type'];
+        }
 
         if (isset($filters['location'])) {
             $where .= " AND (e.district LIKE :district ESCAPE '!' OR e.location LIKE :location ESCAPE '!')";
@@ -62,9 +68,11 @@ final class EventRepository
             $where .= ' AND e.price <= :max_price';
             $params['max_price'] = $filters['max_price'];
         }
-        if (isset($filters['max_ticket_price'])) {
-            $where .= " AND (e.type <> 'ticketed' OR e.price <= :max_ticket_price)";
-            $params['max_ticket_price'] = $filters['max_ticket_price'];
+        if (isset($filters['group_budget'])) {
+            $comparison = $aboveBudget ? ' > ' : ' <= ';
+            $where .= ' AND (' . sprintf(self::GROUP_TOTAL, ':budget_quantity') . ')' . $comparison . 'CAST(:group_budget AS DECIMAL(12, 2))';
+            $params['budget_quantity'] = $filters['group_size'];
+            $params['group_budget'] = $filters['group_budget'];
         }
 
         if (isset($filters['featured'])) {
@@ -89,10 +97,15 @@ final class EventRepository
         $data = [];
 
         if ($offset < $total) {
+            $order = self::SORTS[$sort];
+            if ($aboveBudget) {
+                $order = sprintf(self::GROUP_TOTAL, ':ordered_quantity') . ', ' . $order;
+                $params['ordered_quantity'] = $filters['group_size'];
+            }
             $results = $this->connection->prepare(
                 'SELECT ' . self::FIELDS
                 . ($hasRatings ? ', stats.average AS organizer_rating, COALESCE(stats.review_count, 0) AS organizer_review_count' : '')
-                . self::CATALOG_JOIN . $ratingsJoin . $where . ' ORDER BY ' . self::SORTS[$sort] . ' LIMIT :limit OFFSET :offset',
+                . self::CATALOG_JOIN . $ratingsJoin . $where . ' ORDER BY ' . $order . ' LIMIT :limit OFFSET :offset',
             );
             foreach ($params as $key => $value) {
                 $results->bindValue($key, $value);
@@ -143,6 +156,42 @@ final class EventRepository
         }
 
         return $capacity . " AND (($tickets) OR ($services))";
+    }
+
+    public function firstServiceDates(array $events, string $from, string $through): array
+    {
+        $services = array_filter($events, static fn (array $event): bool => $event['type'] === 'service');
+        if ($services === []) {
+            return [];
+        }
+
+        $ids = array_column($services, 'id');
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $reservations = $this->connection->prepare(
+            "SELECT event_id, service_date FROM bookings WHERE event_id IN ($placeholders)
+                AND service_date BETWEEN ? AND ? AND status IN " . BookingRepository::OCCUPIED,
+        );
+        $reservations->execute([...$ids, $from, $through]);
+        $reserved = [];
+        foreach ($reservations->fetchAll() as $row) {
+            $reserved[$row['event_id']][$row['service_date']] = true;
+        }
+
+        $dates = [];
+        foreach ($services as $event) {
+            $id = $event['id'];
+            $first = max($from, substr($event['event_date'], 0, 10));
+            $day = new DateTimeImmutable($first, new DateTimeZone(Market::TIME_ZONE));
+            while ($first <= $through && isset($reserved[$id][$first])) {
+                $day = $day->modify('+1 day');
+                $first = $day->format('Y-m-d');
+            }
+            if ($first <= $through) {
+                $dates[$id] = $first;
+            }
+        }
+
+        return $dates;
     }
 
     public function find(string $id): ?array

@@ -1,11 +1,12 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getOAuthState } from "better-auth/api";
 import { admin, jwt } from "better-auth/plugins";
 import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { createPool } from "mysql2/promise";
+import { isValidNewPassword, minimumPasswordLength, passwordRequirements } from "../features/auth/password-policy";
 
-const googleClientId = process.env.GOOGLE_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 const google = googleClientId && googleClientSecret ? { clientId: googleClientId, clientSecret: googleClientSecret } : undefined;
 const database = createPool({
   host: process.env.DB_HOST ?? "127.0.0.1",
@@ -30,17 +31,32 @@ export const auth = betterAuth({
   database,
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 12,
+    minPasswordLength: minimumPasswordLength,
+  },
+  hooks: {
+    before: createAuthMiddleware(async (context) => {
+      const password = context.path === "/sign-up/email" ? context.body?.password
+        : context.path === "/change-password" || context.path === "/reset-password" ? context.body?.newPassword : undefined;
+      if (typeof password === "string" && !isValidNewPassword(password)) {
+        throw new APIError("BAD_REQUEST", { message: passwordRequirements });
+      }
+    }),
   },
   socialProviders: google ? { google } : undefined,
-  account: { accountLinking: { enabled: false } },
+  account: { accountLinking: { enabled: true, disableImplicitLinking: true } },
   databaseHooks: {
     user: {
       create: {
         before: async (user, context) => {
-          if (context?.path !== "/sign-up/email") return;
-
-          const role = context.body?.signupRole ?? "user";
+          let requestedRole: unknown;
+          if (context?.path === "/sign-up/email") {
+            requestedRole = context.body?.signupRole;
+          } else if (context?.path === "/callback/:id" && context.params?.id === "google") {
+            requestedRole = (await getOAuthState<{ signupRole?: unknown }>())?.signupRole;
+          } else {
+            return;
+          }
+          const role = requestedRole ?? "user";
           if (role !== "user" && role !== "organizer") {
             throw new APIError("BAD_REQUEST", { message: "Choose a customer or organizer account." });
           }

@@ -6,7 +6,9 @@ import { organizerFieldClass, organizerSaveClass } from "@/features/organizers/f
 import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 import type { ManagedEvent } from "./management";
 
-export function ListingCoverForm({ apiBase, event }: { apiBase: string; event: ManagedEvent }) {
+export function ListingCoverForm({ apiBase, event, scope = "organizer" }: {
+  apiBase: string; event: ManagedEvent; scope?: "organizer" | "admin";
+}) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -27,7 +29,7 @@ export function ListingCoverForm({ apiBase, event }: { apiBase: string; event: M
 
     startTransition(async () => {
       try {
-        await requestAccountApi(apiBase, `organizer/events/${event.id}/cover`, { method: "POST", body });
+        await requestAccountApi(apiBase, `${scope}/events/${event.id}/cover`, { method: "POST", body });
         form.reset();
         setSaved(true);
         router.refresh();
@@ -44,10 +46,12 @@ export function ListingCoverForm({ apiBase, event }: { apiBase: string; event: M
           <label htmlFor="listing-cover" className="font-medium">{event.cover_revision ? "Replace cover image" : "Cover image"}</label>
           <input id="listing-cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" required
             aria-describedby="listing-cover-guidance" className={`${organizerFieldClass} file:mr-2 file:text-forest`} />
-          <p id="listing-cover-guidance" className="text-xs text-moss">JPEG, PNG, or WebP up to 3 MB. Cover changes go through review.</p>
+          <p id="listing-cover-guidance" className="text-xs text-moss">
+            JPEG, PNG, or WebP up to 3 MB.{scope === "organizer" && " Cover changes go through review."}
+          </p>
         </div>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        {saved && <p role="status" className="text-sm text-forest">Cover submitted for review.</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {saved && <p role="status" className="text-sm text-forest">{scope === "admin" ? "Cover saved." : "Cover submitted for review."}</p>}
         <button className={organizerSaveClass}>{busy ? "Uploading…" : "Upload cover"}</button>
       </fieldset>
     </form>

@@ -81,7 +81,7 @@ export function BookingForm({ event, inventory, apiBase, initialDate = "", initi
         setBooking(data);
         router.refresh();
       } catch (failure) {
-        setError(failure instanceof AccountRequestError ? failure.message : "We couldn’t confirm your booking. Try again.");
+        setError(failure instanceof AccountRequestError ? failure.message : "We couldn’t send your booking request. Try again.");
         if (failure instanceof AccountRequestError && failure.status === 409) {
           if (!ticketed && checkedDate) setDay({ date: checkedDate, available: null });
           router.refresh();
@@ -93,7 +93,9 @@ export function BookingForm({ event, inventory, apiBase, initialDate = "", initi
   if (booking) {
     return (
       <div className="rounded-xl border border-line bg-cream-shade p-4">
-        <p role="status" className="font-semibold">{booking.status === "confirmed" ? "Booking confirmed" : bookingStatuses[booking.status].label}</p>
+        <p role="status" className="font-semibold">
+          {booking.status === "pending" ? "Pending organizer approval" : bookingStatuses[booking.status].label}
+        </p>
         <p className="mt-1 text-sm text-moss">Booking #{booking.id} · {formatEventPrice(booking.total_price)}</p>
         <Link href="/dashboard/user/bookings" className="mt-3 inline-block text-sm font-semibold underline underline-offset-4">View my bookings</Link>
       </div>
@@ -120,7 +122,7 @@ export function BookingForm({ event, inventory, apiBase, initialDate = "", initi
         {!ticketed && checkedDate && (
           <p role="status" className="text-sm text-moss">
             {checking ? "Checking availability…" : day?.available === true ? "This date is available."
-              : day?.available === false ? "This date is unavailable." : "Availability will be checked when you confirm."}
+              : day?.available === false ? "This date is unavailable." : "Availability will be checked when you submit."}
           </p>
         )}
         <label className="grid gap-1.5 text-sm font-semibold">
@@ -135,9 +137,10 @@ export function BookingForm({ event, inventory, apiBase, initialDate = "", initi
             <span>Total</span><strong className="text-lg wrap-anywhere">{formatEventPrice(total)}</strong>
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <p className="text-sm text-moss">The organizer will review your request before confirming the booking.</p>
         <button disabled={!bookable || !validQuantity || busy} className={`${organizerSaveClass} w-full justify-center`}>
-          {busy ? "Confirming…" : "Confirm booking"}
+          {busy ? "Sending request…" : "Request booking"}
         </button>
       </fieldset>
     </form>

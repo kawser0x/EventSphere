@@ -76,8 +76,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             />
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-semibold">
-            <span className="rounded-full bg-citrus px-3 py-1.5">{categoryName(event.category)}</span>
-            <span className="rounded-full border border-line bg-white px-3 py-1.5 text-moss">
+            <span className="rounded-full bg-citrus px-3 py-1.5 text-on-citrus">{categoryName(event.category)}</span>
+            <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-moss">
               {ticketed ? "Ticketed event" : "Service package"}
             </span>
           </div>
@@ -94,7 +94,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             {customer && saved && <SaveEventButton key={event.id} apiBase={apiUrl("").href} eventId={event.id} initiallySaved={saved.data.saved} />}
             {customer && !saved && <p className="text-sm text-moss">We couldn’t load the saved status. Refresh to try again.</p>}
             {!session && <Link href={`/login?returnTo=${encodeURIComponent(`/events/${event.slug}#save-event`)}`}
-              className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-forest/50">Sign in to save</Link>}
+              className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold hover:border-forest/50">Sign in to save</Link>}
           </div>
 
           <section aria-labelledby="about-title" className="mt-8 border-t border-line pt-6">
@@ -104,7 +104,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           <PublicReviewSection reviews={reviews} pageHref={(pageNumber) => `/events/${event.slug}?reviewPage=${pageNumber}#reviews`} />
         </article>
 
-        <aside aria-labelledby="details-title" className="rounded-[1.65rem] border border-line bg-white p-6 sm:p-7 lg:sticky lg:top-28">
+        <aside aria-labelledby="details-title" className="rounded-[1.65rem] border border-line bg-surface p-6 sm:p-7 lg:sticky lg:top-28">
           <h2 id="details-title" className="text-xl font-semibold tracking-tight">Event details</h2>
           <dl className="mt-5 divide-y divide-line">
             <div className="pb-4">

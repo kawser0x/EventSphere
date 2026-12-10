@@ -8,8 +8,10 @@ use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Market;
 use EventSphere\OrganizerDocumentStorage;
+use EventSphere\Repositories\BookingRepository;
 use EventSphere\Repositories\EventRepository;
 use EventSphere\Repositories\OrganizerRepository;
+use EventSphere\Repositories\OrganizerImageRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -19,7 +21,7 @@ use Throwable;
 final class OrganizerController
 {
     private const APPLICATION_LIMITS = [
-        'business_name' => 140, 'phone' => 24, 'district' => 64, 'address' => 250, 'category_specialization' => 16,
+        'business_name' => 140, 'phone' => 24, 'district' => 64, 'address' => 250,
     ];
 
     public function __construct(
@@ -40,6 +42,7 @@ final class OrganizerController
         $user = $request->getAttribute('auth.user');
         $body = (array) $request->getParsedBody();
         [$fields, $errors] = $this->validateBusinessFields($body, self::APPLICATION_LIMITS);
+        $this->validateCategories($body, $fields, $errors);
 
         $uploads = $request->getUploadedFiles()['documents'] ?? [];
         $documents = [];
@@ -209,10 +212,11 @@ final class OrganizerController
     public function application(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $user = $request->getAttribute('auth.user');
+        $connection = Database::connect($this->database);
 
         return JsonResponse::write($response, [
-            'data' => $this->repository()->application($user['id']),
-            'meta' => ['districts' => Market::DISTRICTS],
+            'data' => (new OrganizerRepository($connection))->application($user['id']),
+            'meta' => ['districts' => Market::DISTRICTS, 'logo_path' => (new OrganizerImageRepository($connection))->logoPath($user['id'])],
         ])
             ->withHeader('Cache-Control', 'private, no-store');
     }
@@ -225,13 +229,16 @@ final class OrganizerController
         }
 
         $body = (array) $request->getParsedBody();
-        $editable = ['phone' => true, 'category_specialization' => true, 'bio' => true];
+        $editable = ['phone' => true, 'category_specialization' => true, 'category_specializations' => true, 'bio' => true];
         if ($body === [] || array_diff_key($body, $editable) !== []) {
             return $this->error($response, 422, 'invalid_profile_fields', 'Provide a phone number, event category, or business description.');
         }
 
         $limits = array_intersect_key(self::APPLICATION_LIMITS, $editable, $body);
         [$fields, $errors] = $this->validateBusinessFields($body, $limits);
+        if (array_key_exists('category_specializations', $body) || array_key_exists('category_specialization', $body)) {
+            $this->validateCategories($body, $fields, $errors);
+        }
         if (array_key_exists('bio', $body)) {
             $bio = $body['bio'];
             if ($bio !== null && (!is_string($bio) || !mb_check_encoding($bio, 'UTF-8')
@@ -258,10 +265,15 @@ final class OrganizerController
 
     public function dashboard(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $user = $request->getAttribute('auth.user');
-        $events = new EventRepository(Database::connect($this->database));
+        $userId = $request->getAttribute('auth.user')['id'];
+        $connection = Database::connect($this->database);
+        $overview = Database::transaction($connection, static function () use ($connection, $userId): array {
+            $listings = (new EventRepository($connection))->organizerOverview($userId);
+            $listings['bookings'] = (new BookingRepository($connection))->organizerOverview($userId);
+            return $listings;
+        });
 
-        return JsonResponse::write($response, ['data' => $events->organizerOverview($user['id'])])
+        return JsonResponse::write($response, ['data' => $overview])
             ->withHeader('Cache-Control', 'private, no-store');
     }
 
@@ -285,11 +297,30 @@ final class OrganizerController
         if (isset($fields['district']) && !in_array($fields['district'], Market::DISTRICTS, true)) {
             $errors['district'] = 'Choose a district in Bangladesh.';
         }
-        if (isset($fields['category_specialization']) && !in_array($fields['category_specialization'], Market::EVENT_CATEGORIES, true)) {
-            $errors['category_specialization'] = 'Choose a supported event category.';
+        return [$fields, $errors];
+    }
+
+    private function validateCategories(array $body, array &$fields, array &$errors): void
+    {
+        $field = array_key_exists('category_specializations', $body) || !array_key_exists('category_specialization', $body)
+            ? 'category_specializations' : 'category_specialization';
+        $categories = $field === 'category_specializations' ? ($body[$field] ?? []) : [$body[$field]];
+        $selected = [];
+        if (is_array($categories) && array_is_list($categories) && count($categories) <= count(Market::EVENT_CATEGORIES)) {
+            foreach ($categories as $category) {
+                if (!is_string($category) || !in_array(trim($category), Market::EVENT_CATEGORIES, true)) {
+                    $errors[$field] = 'Choose supported event categories.';
+                    return;
+                }
+                $selected[trim($category)] = true;
+            }
+        }
+        if ($selected === []) {
+            $errors[$field] = 'Select at least one event category.';
+            return;
         }
 
-        return [$fields, $errors];
+        $fields['category_specialization'] = implode(',', array_keys($selected));
     }
 
     private function repository(): OrganizerRepository

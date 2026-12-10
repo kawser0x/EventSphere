@@ -9,7 +9,7 @@ import { EventGridLoading } from "@/features/events/event-grid-loading";
 
 export const metadata: Metadata = {
   title: "Explore events | EventSphere",
-  description: "Find events and service packages across Bangladesh by date, group size, location, and budget.",
+  description: "Find events and service packages across Bangladesh by keyword, category, and location.",
 };
 
 function firstValue(value: string | string[] | undefined) {
@@ -30,7 +30,7 @@ const controlStyles =
   "h-12 w-full min-w-0 rounded-xl border border-line bg-cream px-3.5 text-sm text-forest outline-offset-2 placeholder:text-moss focus-visible:outline-2 focus-visible:outline-forest";
 
 const pageLinkStyles =
-  "rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold outline-offset-4 hover:border-forest/50 focus-visible:outline-2";
+  "rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold outline-offset-4 hover:border-forest/50 focus-visible:outline-2";
 
 function pageUrl(filters: EventFilters, page: number) {
   const params = new URLSearchParams();
@@ -71,7 +71,7 @@ async function EventResults({ filters }: { filters: EventFilters }) {
           {events.map((event) => <EventCard key={event.id} event={event} />)}
         </div>
       ) : (
-        <div className="rounded-[1.35rem] border border-line bg-white px-6 py-10 text-center text-moss">
+        <div className="rounded-[1.35rem] border border-line bg-surface px-6 py-10 text-center text-moss">
           <p>
             {total > 0
               ? "This page has no events."
@@ -123,7 +123,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
           <h1 className="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">Explore events</h1>
           <p className="mt-3 text-moss">Find events and services across Bangladesh.</p>
         </div>
-        <Link href="/recommendations" className="rounded-full bg-citrus px-4 py-2.5 text-sm font-semibold text-forest outline-offset-4 hover:bg-citrus-hover focus-visible:outline-2">Get recommendations</Link>
+        <Link href="/recommendations" className="rounded-full bg-citrus px-4 py-2.5 text-sm font-semibold text-on-citrus outline-offset-4 hover:bg-citrus-hover focus-visible:outline-2">Get recommendations</Link>
       </div>
 
       <form
@@ -131,7 +131,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
         action="/explore"
         method="get"
         aria-label="Filter events"
-        className="rounded-[1.5rem] border border-line bg-white p-4 shadow-sm shadow-forest/5 sm:p-5"
+        className="rounded-[1.5rem] border border-line bg-surface p-4 shadow-sm shadow-brand-shadow/5 sm:p-5"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="grid min-w-0 content-start gap-2 text-sm font-semibold sm:col-span-2">
@@ -150,50 +150,13 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
             <input type="text" name="location" maxLength={160} defaultValue={location} placeholder="District or area" className={controlStyles} />
           </label>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 sm:grid-cols-3 lg:grid-cols-6">
-          <label className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            From date
-            <input type="date" name="dateFrom" min="1000-01-01" max="9999-12-31" defaultValue={dateFrom}
-              aria-describedby={dateError ? "explore-date-error" : undefined} className={controlStyles} />
-          </label>
-          <label className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            To date
-            <input type="date" name="dateTo" min="1000-01-01" max="9999-12-31" defaultValue={dateTo}
-              aria-describedby={dateError ? "explore-date-error" : undefined} className={controlStyles} />
-          </label>
-          <label className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            Group size
-            <input type="number" name="groupSize" min={1} max={1000000} step={1} defaultValue={groupSize} placeholder="People" className={controlStyles} />
-          </label>
-          <label className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            Max price (BDT)
-            <input type="number" name="maxPrice" min={0} max={9999999999.99} step={0.01} defaultValue={maxPrice}
-              placeholder="Any price" className={controlStyles} />
-          </label>
-          <div className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            <label htmlFor="explore-rating">Organizer rating</label>
-            <select id="explore-rating" name="minRating" defaultValue={minRating ?? ""} className={controlStyles}>
-              <option value="">Any rating</option>
-              {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5 and up</option>)}
-            </select>
-          </div>
-          <div className="grid min-w-0 content-start gap-2 text-sm font-semibold">
-            <label htmlFor="explore-sort">Sort by</label>
-            <select id="explore-sort" name="sort" defaultValue={sort} className={controlStyles}>
-              {Object.entries(eventSorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-        </div>
-        {dateError && <p id="explore-date-error" role="alert" className="mt-3 text-sm text-red-700">{dateError}</p>}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-moss">Dates use Dhaka time.</p>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
-            {filtered && <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Reset filters</Link>}
-            <button type="submit"
-              className="h-11 rounded-xl bg-forest px-5 text-sm font-semibold text-cream outline-offset-4 hover:bg-deep-forest focus-visible:outline-2 focus-visible:outline-forest">
-              Apply filters
-            </button>
-          </div>
+        {dateError && <p id="explore-date-error" role="alert" className="mt-3 text-sm text-danger">{dateError}</p>}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-4">
+          {filtered && <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Reset filters</Link>}
+          <button type="submit"
+            className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand outline-offset-4 hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-forest">
+            Apply filters
+          </button>
         </div>
       </form>
 

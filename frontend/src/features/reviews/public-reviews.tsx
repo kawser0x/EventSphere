@@ -1,7 +1,7 @@
 import { formatEventDate } from "@/features/events/catalog";
 import { ListingPaginationNav } from "@/features/events/listing-pagination";
 import { apiUrl } from "@/lib/api-url";
-import type { PublicReviews } from "./review";
+import { ratingDimensions, type PublicReviews, type ReviewDimensions } from "./review";
 
 export async function getPublicReviews(eventId: string, page: string) {
   const url = apiUrl(`events/${eventId}/reviews`, new URLSearchParams({ page }));
@@ -14,9 +14,28 @@ export async function getPublicReviews(eventId: string, page: string) {
 export function Rating({ value }: { value: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-      <span className="text-amber-700" aria-hidden="true">★</span>
+      <span className="text-warning" aria-hidden="true">★</span>
       <span>{value.toFixed(1)} / 5</span>
     </span>
+  );
+}
+
+export function RatingBreakdown({ review }: { review: ReviewDimensions }) {
+  const ratings = ratingDimensions.flatMap(({ key, label }) => {
+    const value = review[key];
+    return value == null ? [] : [{ key, label, value }];
+  });
+  if (ratings.length === 0) return null;
+
+  return (
+    <dl aria-label="Detailed ratings" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+      {ratings.map(({ key, label, value }) => (
+        <div key={key}>
+          <dt className="text-moss">{label}</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums">{value} / 5</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -32,7 +51,7 @@ export function PublicReviewSection({ reviews, pageHref, organizer = false }: {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 id="reviews-title" className="text-2xl font-semibold tracking-tight">Reviews</h2>
         {!organizer && rating && rating.average !== null && (
-          <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm" aria-label="Organizer rating">
+          <div className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" aria-label="Organizer rating">
             <p className="text-xs font-medium text-moss">Organizer rating</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <Rating value={rating.average} />
@@ -44,7 +63,7 @@ export function PublicReviewSection({ reviews, pageHref, organizer = false }: {
       {!reviews ? <p className="mt-3 text-sm text-moss">Reviews are temporarily unavailable.</p>
         : reviews.data.length === 0 ? <p className="mt-3 text-sm text-moss">{organizer ? "No reviews for this organizer yet." : "No reviews for this listing yet."}</p>
           : (
-            <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-white">
+            <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface">
               <ul className="divide-y divide-line">
                 {reviews.data.map((review) => (
                   <li key={review.id} className="p-4 sm:p-5">
@@ -58,6 +77,7 @@ export function PublicReviewSection({ reviews, pageHref, organizer = false }: {
                       <Rating value={review.rating} />
                     </div>
                     {review.event_title && <p className="mt-2 wrap-anywhere text-xs font-semibold text-moss">{review.event_title}</p>}
+                    <RatingBreakdown review={review} />
                     {review.comment && <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-moss">{review.comment}</p>}
                   </li>
                 ))}

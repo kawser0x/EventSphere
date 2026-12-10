@@ -7,6 +7,7 @@ namespace EventSphere\Controllers;
 use EventSphere\Database;
 use EventSphere\Http\JsonResponse;
 use EventSphere\Repositories\EventRepository;
+use EventSphere\Repositories\OrganizerRepository;
 use EventSphere\Repositories\ReviewRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -35,8 +36,9 @@ final class PublicOrganizerController
 
         $connection = Database::connect($this->database);
         $lookup = $connection->prepare(<<<'SQL'
-            SELECT id, slug, business_name, district, category_specialization, bio
-            FROM organizer_profiles WHERE slug = ? AND verification_status = 'approved'
+            SELECT o.id, o.slug, o.business_name, o.district, o.category_specialization, o.bio, i.image_key AS logo_key
+            FROM organizer_profiles o LEFT JOIN organizer_images i ON i.user_id = o.user_id AND i.kind = 'logo'
+            WHERE o.slug = ? AND o.verification_status = 'approved'
             SQL);
         $lookup->execute([$args['slug']]);
         $profile = $lookup->fetch();
@@ -45,9 +47,10 @@ final class PublicOrganizerController
         }
 
         $id = (string) $profile['id'];
-        unset($profile['id']);
+        $profile['logo_path'] = $profile['logo_key'] === null ? null : 'organizers/' . $profile['slug'] . '/logo/' . $profile['logo_key'];
+        unset($profile['id'], $profile['logo_key']);
         return JsonResponse::write($response, ['data' => [
-            'profile' => $profile,
+            'profile' => OrganizerRepository::formatCategories($profile),
             'events' => (new EventRepository($connection))->paginate(['organizer_id' => $id], $pages['event_page'], 6),
             'reviews' => (new ReviewRepository($connection))->publicForOrganizer($id, $pages['review_page']),
         ]]);

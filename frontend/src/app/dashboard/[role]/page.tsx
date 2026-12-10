@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AdminDashboard } from "@/features/dashboard/admin-dashboard";
 import { CustomerDashboard } from "@/features/dashboard/customer-dashboard";
-import { OrganizerDashboard } from "@/features/organizers/organizer-dashboard";
+import { OrganizerDashboard, OrganizerOverviewLoading } from "@/features/organizers/organizer-dashboard";
 import { dashboardNames, isAccountRole, requireDashboardSession } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/[role]">): Promise<Metadata> {
@@ -13,11 +14,15 @@ export async function generateMetadata({ params }: PageProps<"/dashboard/[role]"
 
 export default async function RoleDashboard({ params, searchParams }: PageProps<"/dashboard/[role]">) {
   const { role: requestedRole } = await params;
-  const { session, role } = await requireDashboardSession();
-
   if (!isAccountRole(requestedRole)) notFound();
-  if (requestedRole !== role) redirect(`/dashboard/${role}`);
-  if (role === "organizer") return <OrganizerDashboard account={session.user} />;
+  const { session, role } = await requireDashboardSession(requestedRole);
+  if (role === "organizer") {
+    return (
+      <Suspense fallback={<OrganizerOverviewLoading />}>
+        <OrganizerDashboard account={session.user} />
+      </Suspense>
+    );
+  }
   if (role === "user") return <CustomerDashboard account={session.user} />;
 
   return <AdminDashboard account={session.user} filters={await searchParams} />;

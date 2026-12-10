@@ -13,7 +13,9 @@ final class ReviewRepository
     public const ORGANIZER_RATINGS = "SELECT e.organizer_id, ROUND(AVG(r.rating), 1) AS average, COUNT(*) AS review_count
         FROM reviews r JOIN bookings b ON b.id = r.booking_id JOIN events e ON e.id = b.event_id
         WHERE r.status = 'published' GROUP BY e.organizer_id";
-    private const FIELDS = 'r.id, r.rating, r.comment, r.status, r.revision, r.moderation_reason, r.created_at, r.updated_at';
+    public const RATING_FIELDS = ['rating', 'rating_quality', 'rating_behavior', 'rating_value'];
+    private const RATINGS = 'r.rating, r.rating_quality, r.rating_behavior, r.rating_value';
+    private const FIELDS = 'r.id, ' . self::RATINGS . ', r.comment, r.status, r.revision, r.moderation_reason, r.created_at, r.updated_at';
     private const FROM = ' FROM reviews r JOIN bookings b ON b.id = r.booking_id
         JOIN events e ON e.id = b.event_id JOIN organizer_profiles o ON o.id = e.organizer_id';
 
@@ -43,9 +45,9 @@ final class ReviewRepository
         return $booking + ['review' => $row['id'] === null ? null : $this->format(array_diff_key($row, $booking))];
     }
 
-    public function create(string $customer, string $bookingId, int $rating, string $comment): array
+    public function create(string $customer, string $bookingId, array $ratings, string $comment): array
     {
-        return Database::transaction($this->connection, function () use ($customer, $bookingId, $rating, $comment): array {
+        return Database::transaction($this->connection, function () use ($customer, $bookingId, $ratings, $comment): array {
             $lock = $this->connection->prepare('SELECT status FROM bookings WHERE customer_id = ? AND id = ? FOR UPDATE');
             $lock->execute([$customer, $bookingId]);
             $status = $lock->fetchColumn();
@@ -59,17 +61,22 @@ final class ReviewRepository
                 throw new ReviewConflict('already_reviewed', 'This booking has already been reviewed.');
             }
 
-            $insert = $this->connection->prepare('INSERT INTO reviews (booking_id, rating, comment) VALUES (?, ?, ?)');
-            $insert->execute([$bookingId, $rating, $comment]);
+            $insert = $this->connection->prepare(
+                'INSERT INTO reviews (booking_id, rating, rating_quality, rating_behavior, rating_value, comment)
+                    VALUES (?, ?, ?, ?, ?, ?)',
+            );
+            $insert->execute([$bookingId, $ratings['rating'], $ratings['rating_quality'], $ratings['rating_behavior'], $ratings['rating_value'], $comment]);
 
             return $this->booking($customer, $bookingId)['review'];
         });
     }
 
-    public function edit(string $customer, string $id, int $revision, int $rating, string $comment): array
+    public function edit(string $customer, string $id, int $revision, array $ratings, string $comment): array
     {
         return $this->change(
-            $customer, $id, $revision, 'r.rating = ?, r.comment = ?', [$rating, $comment],
+            $customer, $id, $revision,
+            'r.rating = ?, r.rating_quality = ?, r.rating_behavior = ?, r.rating_value = ?, r.comment = ?',
+            [$ratings['rating'], $ratings['rating_quality'], $ratings['rating_behavior'], $ratings['rating_value'], $comment],
         );
     }
 
@@ -77,7 +84,8 @@ final class ReviewRepository
     {
         $this->change(
             $customer, $id, $revision,
-            "r.status = 'removed', r.rating = NULL, r.comment = '', r.moderation_reason = NULL", [],
+            "r.status = 'removed', r.rating = NULL, r.rating_quality = NULL, r.rating_behavior = NULL,
+                r.rating_value = NULL, r.comment = '', r.moderation_reason = NULL", [],
         );
     }
 
@@ -125,7 +133,7 @@ final class ReviewRepository
 
     private function publishedReviews(string $scope, string $id, string $organizer, int $page, bool $includeEvent = false): array
     {
-        $fields = 'r.id, r.rating, r.comment, r.created_at, b.customer_name';
+        $fields = 'r.id, ' . self::RATINGS . ', r.comment, r.created_at, b.customer_name';
         $result = $this->paginate(
             $fields . ($includeEvent ? ', b.event_title' : ''),
             " WHERE $scope = ? AND r.status = 'published'", [$id], $page, 6, $this->formatPublic(...),
@@ -212,7 +220,9 @@ final class ReviewRepository
     private function format(array $row): array
     {
         $row['id'] = (string) $row['id'];
-        $row['rating'] = $row['rating'] === null ? null : (int) $row['rating'];
+        foreach (self::RATING_FIELDS as $field) {
+            $row[$field] = $row[$field] === null ? null : (int) $row[$field];
+        }
         if (isset($row['revision'])) {
             $row['revision'] = (int) $row['revision'];
         }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace EventSphere\Repositories;
 
+use EventSphere\Database;
 use PDO;
-use Throwable;
 
 final class EventCoverRepository
 {
@@ -17,20 +17,18 @@ final class EventCoverRepository
     {
     }
 
-    public function replace(string $id, string $owner, int $revision, string $mime, string $bytes): bool
+    public function replace(string $id, array $actor, int $revision, string $mime, string $bytes): bool
     {
-        $this->connection->beginTransaction();
-        try {
-            $event = $this->connection->prepare(<<<'SQL'
-                UPDATE events e JOIN organizer_profiles o ON o.id = e.organizer_id
-                SET e.status = 'pending', e.revision = e.revision + 1,
-                    e.reviewed_at = NULL, e.reviewed_by = NULL, e.rejection_reason = NULL
-                WHERE e.id = ? AND o.user_id = ? AND e.revision = ?
-                    AND e.status IN ('pending', 'approved', 'rejected') AND o.verification_status = 'approved'
-                SQL);
-            $event->execute([$id, $owner, $revision]);
+        return Database::transaction($this->connection, function () use ($id, $actor, $revision, $mime, $bytes): bool {
+            $admin = $actor['role'] === 'admin';
+            $reset = $admin ? '' : ", e.status = 'pending', e.reviewed_at = NULL, e.reviewed_by = NULL, e.rejection_reason = NULL";
+            $scope = $admin ? '' : " AND o.user_id = ? AND e.status IN ('pending', 'approved', 'rejected') AND o.verification_status = 'approved'";
+            $event = $this->connection->prepare(
+                'UPDATE events e JOIN organizer_profiles o ON o.id = e.organizer_id SET e.revision = e.revision + 1'
+                . $reset . ' WHERE e.id = ? AND e.revision = ?' . $scope,
+            );
+            $event->execute($admin ? [$id, $revision] : [$id, $revision, $actor['id']]);
             if ($event->rowCount() !== 1) {
-                $this->connection->rollBack();
                 return false;
             }
 
@@ -42,15 +40,8 @@ final class EventCoverRepository
             $cover->bindValue(2, $mime);
             $cover->bindValue(3, $bytes, PDO::PARAM_LOB);
             $cover->execute();
-            $this->connection->commit();
-
             return true;
-        } catch (Throwable $error) {
-            if ($this->connection->inTransaction()) {
-                $this->connection->rollBack();
-            }
-            throw $error;
-        }
+        });
     }
 
     public function published(string $slug, string $revision): ?array

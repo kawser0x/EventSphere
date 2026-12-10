@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EventSphere\Ai;
 
+use DateTimeImmutable;
 use DateTimeZone;
 use EventSphere\Market;
 use EventSphere\Repositories\EventRepository;
@@ -21,45 +22,58 @@ final class EventRecommendations
     {
         $date = $criteria['date'];
         $dateLabel = $date->format('Y-m-d');
-        $budget = self::paisa($criteria['budget']);
+        $byDate = ($criteria['date_mode'] ?? 'on') === 'by';
+        $from = $byDate ? new DateTimeImmutable('today', new DateTimeZone(Market::TIME_ZONE)) : $date;
+        $budget = isset($criteria['budget']) ? self::paisa($criteria['budget']) : null;
         $groupSize = $criteria['group_size'];
         $utc = new DateTimeZone('UTC');
         $filters = [
             'category' => $criteria['category'],
-            'date_from_utc' => $date->setTimezone($utc)->format('Y-m-d H:i:s'),
+            'date_from_utc' => $from->setTimezone($utc)->format('Y-m-d H:i:s'),
             'date_to_utc' => $date->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s'),
-            'service_start' => max($dateLabel, Market::nextServiceDay()->format('Y-m-d')),
+            'service_start' => max($from->format('Y-m-d'), Market::nextServiceDay()->format('Y-m-d')),
             'service_end' => $dateLabel,
             'group_size' => $groupSize,
-            'max_price' => self::bdt($budget),
-            'max_ticket_price' => self::bdt(intdiv($budget, $groupSize)),
-            'sort' => 'rating_desc',
+            'sort' => $budget === null ? 'price_asc' : 'rating_desc',
         ];
+        if ($budget !== null) {
+            $filters['group_budget'] = self::bdt($budget);
+        }
         if ($criteria['location'] !== '') {
             $filters['location'] = $criteria['location'];
         }
-        $shortlist = $this->events->paginate($filters, 1, self::SHORTLIST_SIZE)['data'];
+        if (isset($criteria['event_type'])) {
+            $filters['event_type'] = $criteria['event_type'];
+        }
+        $shortlist = $this->matches($filters, $byDate, $budget, $budget === null ? self::MAX_RESULTS : self::SHORTLIST_SIZE);
+        if ($budget === null) {
+            return ['data' => $shortlist, 'meta' => ['source' => 'catalog', 'match' => 'availability']];
+        }
         if ($shortlist === []) {
+            // Keep category, location, date and capacity fixed when relaxing the price limit.
+            if ($criteria['budget_alternatives'] ?? false) {
+                $alternatives = $this->matches($filters + ['above_budget' => true], $byDate, $budget, self::MAX_RESULTS);
+                if ($alternatives !== []) {
+                    return [
+                        'data' => $alternatives,
+                        'meta' => ['source' => 'catalog', 'match' => 'budget_alternatives'],
+                    ];
+                }
+            }
             return ['data' => [], 'meta' => ['source' => 'catalog']];
         }
 
         $candidates = [];
         $modelInput = [];
-        foreach ($shortlist as $event) {
-            $ticketed = $event['type'] === 'ticketed';
-            $total = self::paisa($event['price']) * ($ticketed ? $groupSize : 1);
-            $candidates[$event['id']] = [
-                'event' => $event,
-                'estimated_total' => self::bdt($total),
-                'reason' => $ticketed
-                    ? 'This event has enough tickets for your group on the selected date and fits your total budget.'
-                    : 'This package fits your group and budget and is available on the selected service date.',
-            ];
+        foreach ($shortlist as $match) {
+            $event = $match['event'];
+            $candidates[$event['id']] = $match;
             $modelInput[] = [
                 'event_id' => $event['id'], 'title' => $event['title'], 'type' => $event['type'],
                 'description' => mb_substr($event['description'], 0, 360, 'UTF-8'),
                 'district' => $event['district'], 'venue' => $event['venue'], 'capacity' => $event['capacity'],
-                'total_bdt' => self::bdt($total), 'organizer' => $event['organizer_name'],
+                'available_date' => $match['booking_date'],
+                'total_bdt' => $match['estimated_total'], 'organizer' => $event['organizer_name'],
                 'organizer_rating' => $event['organizer_rating'], 'review_count' => $event['organizer_review_count'],
             ];
         }
@@ -72,7 +86,8 @@ final class EventRecommendations
             . 'Give each choice a short English explanation tied to its actual price, capacity, organizer rating or preference fit. '
             . 'Never infer an amenity, service or review that the candidate data does not establish.',
             [
-                'requested_date' => $dateLabel, 'total_budget_bdt' => self::bdt($budget), 'group_size' => $groupSize,
+                'requested_date' => $dateLabel, 'date_mode' => $byDate ? 'by' : 'on',
+                'total_budget_bdt' => self::bdt($budget), 'group_size' => $groupSize,
                 'category' => $criteria['category'], 'location' => $criteria['location'],
                 'preferences' => $criteria['preferences'], 'candidates' => $modelInput,
             ],
@@ -96,6 +111,37 @@ final class EventRecommendations
         return ['data' => array_slice(array_values($candidates), 0, $maximum), 'meta' => ['source' => 'catalog']];
     }
 
+    private function matches(array $filters, bool $byDate, ?int $budget, int $limit): array
+    {
+        $events = $this->events->paginate($filters, 1, $limit)['data'];
+        $serviceDates = $byDate ? $this->events->firstServiceDates($events, $filters['service_start'], $filters['service_end']) : [];
+        $matches = [];
+        foreach ($events as $event) {
+            $date = substr($event['event_date'], 0, 10);
+            if ($event['type'] === 'service') {
+                $date = $byDate ? ($serviceDates[$event['id']] ?? null) : $filters['service_end'];
+            }
+            if ($date === null) {
+                continue;
+            }
+            $total = self::totalPaisa($event, $filters['group_size']);
+            $match = [
+                'event' => $event,
+                'booking_date' => $date,
+                'estimated_total' => self::bdt($total),
+                'reason' => 'Available for your group on the date shown.',
+            ];
+            if ($budget !== null && $total > $budget) {
+                $match['over_budget_by'] = self::bdt($total - $budget);
+            } elseif ($budget !== null) {
+                $match['reason'] = 'Available for your group on the date shown and within your total budget.';
+            }
+            $matches[] = $match;
+        }
+
+        return $matches;
+    }
+
     private function validatedRanking(?array $answer, array $candidates, int $limit): array
     {
         $results = $answer['recommendations'] ?? null;
@@ -114,6 +160,11 @@ final class EventRecommendations
         }
 
         return $ranked;
+    }
+
+    private static function totalPaisa(array $event, int $groupSize): int
+    {
+        return self::paisa($event['price']) * ($event['type'] === 'ticketed' ? $groupSize : 1);
     }
 
     private static function paisa(string $amount): int

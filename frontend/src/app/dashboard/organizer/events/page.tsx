@@ -14,7 +14,7 @@ export default async function OrganizerEventsPage({ searchParams }: PageProps<"/
     .catch(() => null);
 
   return (
-    <div className="min-h-[70dvh] bg-[#f2f5ee]">
+    <div className="min-h-[70dvh] bg-workspace">
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
         <Link href="/dashboard/organizer#listings" className="text-sm font-medium underline underline-offset-4">Back to dashboard</Link>
         <header className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -22,14 +22,14 @@ export default async function OrganizerEventsPage({ searchParams }: PageProps<"/
           {result?.meta.can_manage && <Link href="/dashboard/organizer/events/new" className={organizerSaveClass}>Create listing</Link>}
         </header>
         {result && !result.meta.can_manage && (
-          <p className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
+          <p className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
             An approved organizer profile is required to manage listings.{" "}
-            <Link href="/dashboard/organizer#verification" className="font-semibold underline underline-offset-4">View verification</Link>
+            <Link href="/dashboard/organizer/verification" className="font-semibold underline underline-offset-4">View verification</Link>
           </p>
         )}
-        <section aria-label="Your listings" className="mt-5 overflow-hidden rounded-2xl border border-line bg-white">
+        <section aria-label="Your listings" className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface">
           {!result ? (
-            <p role="alert" className="p-5 text-sm text-red-700">We couldn’t load your listings. Refresh to try again.</p>
+            <p role="alert" className="p-5 text-sm text-danger">We couldn’t load your listings. Refresh to try again.</p>
           ) : result.data.length === 0 ? (
             <p className="p-5 text-sm text-moss">No listings yet.</p>
           ) : (

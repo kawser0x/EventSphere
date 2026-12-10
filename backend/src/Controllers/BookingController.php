@@ -83,7 +83,7 @@ final class BookingController
         if ($page === false) {
             return $this->error($response, 422, 'validation_error', 'Enter a valid page number.');
         }
-        if ($status !== null && !in_array($status, ['confirmed', 'completed', 'cancelled'], true)) {
+        if ($status !== null && !in_array($status, BookingRepository::STATUSES, true)) {
             return $this->error($response, 422, 'validation_error', 'Choose a valid booking status.');
         }
         if (!is_string($search) || !mb_check_encoding($search, 'UTF-8') || mb_strlen(trim($search), 'UTF-8') > 120) {
@@ -117,7 +117,7 @@ final class BookingController
     public function transition(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         try {
-            $booking = $this->repository()->transition($args['id'], $request->getAttribute('auth.user'));
+            $booking = $this->repository()->transition($args['id'], $request->getAttribute('auth.user'), $args['action'] ?? 'cancel');
         } catch (BookingConflict $error) {
             return $this->error($response, $error->status, $error->errorCode, $error->getMessage());
         }

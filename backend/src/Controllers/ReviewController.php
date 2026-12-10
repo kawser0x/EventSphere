@@ -52,7 +52,7 @@ final class ReviewController
     public function create(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $body = (array) $request->getParsedBody();
-        [$rating, $comment, $errors] = $this->reviewFields($body);
+        [$ratings, $comment, $errors] = $this->reviewFields($body);
         $booking = $body['booking_id'] ?? null;
         if ((!is_int($booking) && !is_string($booking)) || !preg_match('/\A[1-9][0-9]{0,19}\z/', (string) $booking)) {
             $errors['booking_id'] = 'Choose a completed booking.';
@@ -62,7 +62,7 @@ final class ReviewController
         }
 
         try {
-            $review = $this->repository()->create($request->getAttribute('auth.user')['id'], (string) $booking, $rating, $comment);
+            $review = $this->repository()->create($request->getAttribute('auth.user')['id'], (string) $booking, $ratings, $comment);
         } catch (ReviewConflict $error) {
             return $this->conflict($response, $error);
         }
@@ -73,7 +73,7 @@ final class ReviewController
     public function edit(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         $body = (array) $request->getParsedBody();
-        [$rating, $comment, $errors] = $this->reviewFields($body);
+        [$ratings, $comment, $errors] = $this->reviewFields($body);
         $revision = $this->integer($body['revision'] ?? null, 4294967295);
         if ($revision === false) {
             $errors['revision'] = 'Reload the review and try again.';
@@ -84,7 +84,7 @@ final class ReviewController
 
         try {
             $review = $this->repository()->edit(
-                $request->getAttribute('auth.user')['id'], $args['id'], $revision, $rating, $comment,
+                $request->getAttribute('auth.user')['id'], $args['id'], $revision, $ratings, $comment,
             );
         } catch (ReviewConflict $error) {
             return $this->conflict($response, $error);
@@ -148,17 +148,22 @@ final class ReviewController
 
     private function reviewFields(array $body): array
     {
-        $rating = $this->integer($body['rating'] ?? null, 5);
+        $ratings = [];
         $comment = $body['comment'] ?? '';
         $errors = [];
-        if ($rating === false) {
-            $errors['rating'] = 'Choose a rating from 1 to 5.';
+        foreach (ReviewRepository::RATING_FIELDS as $field) {
+            $value = $this->integer($body[$field] ?? null, 5);
+            if ($value === false) {
+                $errors[$field] = 'Choose a rating from 1 to 5.';
+            } else {
+                $ratings[$field] = $value;
+            }
         }
         if (!$this->validText($comment, 1000)) {
             $errors['comment'] = 'Enter a comment up to 1,000 characters.';
         }
 
-        return [$rating, is_string($comment) ? trim($comment) : '', $errors];
+        return [$ratings, is_string($comment) ? trim($comment) : '', $errors];
     }
 
     private function validText(mixed $value, int $limit): bool

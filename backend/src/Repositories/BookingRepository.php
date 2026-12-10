@@ -13,17 +13,22 @@ use PDO;
 
 final class BookingRepository
 {
-    public const OCCUPIED = "('confirmed', 'completed')";
+    public const STATUSES = ['pending', 'confirmed', 'rejected', 'completed', 'cancelled'];
+    public const OCCUPIED = "('pending', 'confirmed', 'completed')";
     private const FROM = ' FROM bookings b JOIN events e ON e.id = b.event_id
         JOIN organizer_profiles o ON o.id = e.organizer_id';
+    private const CAN_CANCEL = "(b.status = 'pending' OR (b.status = 'confirmed' AND b.starts_at > UTC_TIMESTAMP()))";
+    private const CAN_CONFIRM = "b.status = 'pending' AND b.starts_at > UTC_TIMESTAMP() AND " . EventRepository::PUBLIC_VISIBILITY;
+    private const CAN_COMPLETE = "b.status = 'confirmed' AND b.starts_at <= UTC_TIMESTAMP()
+        AND e.status <> 'cancelled' AND o.verification_status = 'approved'";
     private const DETAILS = 'b.id, b.event_id, b.event_title, b.customer_name, b.event_type, b.quantity, b.unit_price,
         b.total_price, b.starts_at, b.service_date, b.status, b.created_at, b.cancelled_at, b.completed_at,
         b.cancellation_reason,
         e.slug AS event_slug, o.business_name AS organizer_name,
         (e.status = \'approved\' AND o.verification_status = \'approved\') AS is_public,
-        (b.status = \'confirmed\' AND b.starts_at > UTC_TIMESTAMP()) AS can_cancel,
-        (b.status = \'confirmed\' AND b.starts_at <= UTC_TIMESTAMP()
-            AND e.status <> \'cancelled\' AND o.verification_status = \'approved\') AS can_complete';
+        ' . self::CAN_CANCEL . ' AS can_cancel,
+        (' . self::CAN_CONFIRM . ') AS can_confirm,
+        (' . self::CAN_COMPLETE . ') AS can_complete';
 
     public function __construct(private readonly PDO $connection)
     {
@@ -85,15 +90,15 @@ final class BookingRepository
                 throw new BookingConflict('booking_unavailable', $message);
             }
 
-            // Keep the charged price in integer paisa until writing the decimal snapshot.
+            // Keep the price in integer paisa until writing the decimal snapshot.
             [$whole, $paisa] = explode('.', $event['price']);
             $unit = (int) $whole * 100 + (int) $paisa;
             $total = $event['type'] === 'ticketed' ? $unit * $quantity : $unit;
             $amount = sprintf('%d.%02d', intdiv($total, 100), $total % 100);
             $insert = $this->connection->prepare(<<<'SQL'
                 INSERT INTO bookings (event_id, customer_id, customer_name, event_title, event_type,
-                    quantity, unit_price, total_price, starts_at, service_date, request_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    quantity, unit_price, total_price, starts_at, service_date, request_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 SQL);
             $insert->execute([
                 $eventId, $customer['id'], mb_substr($customer['name'], 0, 160), $event['title'], $event['type'],
@@ -109,22 +114,28 @@ final class BookingRepository
         $counts = $this->connection->prepare(<<<'SQL'
             SELECT
                 (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'confirmed' AND starts_at > UTC_TIMESTAMP()) AS upcoming_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'pending') AS pending_bookings,
                 (SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status = 'completed') AS completed_bookings,
                 (SELECT COUNT(*) FROM saved_events WHERE customer_id = ?) AS saved_events,
                 (SELECT COUNT(*) FROM reviews r JOIN bookings b ON b.id = r.booking_id
                     WHERE b.customer_id = ? AND r.status <> 'removed') AS reviews
             SQL);
-        $counts->execute([$customer, $customer, $customer, $customer]);
+        $counts->execute([$customer, $customer, $customer, $customer, $customer]);
         $upcoming = $this->connection->prepare(
             'SELECT ' . self::DETAILS . self::FROM
             . " WHERE b.customer_id = ? AND b.status = 'confirmed' AND b.starts_at > UTC_TIMESTAMP()"
             . ' ORDER BY b.starts_at ASC, b.id ASC LIMIT 4',
         );
         $upcoming->execute([$customer]);
+        $recent = $this->connection->prepare(
+            'SELECT ' . self::DETAILS . self::FROM . ' WHERE b.customer_id = ? ORDER BY b.id DESC LIMIT 5',
+        );
+        $recent->execute([$customer]);
 
         return [
             'counts' => array_map('intval', $counts->fetch()),
             'upcoming' => array_map($this->format(...), $upcoming->fetchAll()),
+            'recent' => array_map($this->format(...), $recent->fetchAll()),
         ];
     }
 
@@ -173,6 +184,30 @@ final class BookingRepository
         ];
     }
 
+    public function organizerOverview(string $userId): array
+    {
+        $owned = ' WHERE o.user_id = ?';
+        $upcoming = "b.status = 'confirmed' AND b.starts_at > UTC_TIMESTAMP()";
+        $count = $this->connection->prepare(
+            "SELECT COUNT(CASE WHEN b.status = 'pending' THEN 1 END) AS pending,
+                COUNT(CASE WHEN $upcoming THEN 1 END) AS upcoming"
+            . self::FROM . $owned . " AND (b.status = 'pending' OR ($upcoming))",
+        );
+        $count->execute([$userId]);
+        $counts = array_map('intval', $count->fetch());
+
+        $requests = $this->connection->prepare(
+            'SELECT ' . self::DETAILS . self::FROM . $owned
+            . " AND b.status = 'pending' ORDER BY (b.starts_at <= UTC_TIMESTAMP()), b.starts_at, b.id LIMIT 4",
+        );
+        $requests->execute([$userId]);
+
+        return [
+            'counts' => $counts,
+            'pending_requests' => array_map($this->format(...), $requests->fetchAll()),
+        ];
+    }
+
     public function cancelByAdmin(string $id, string $admin, string $reason): array
     {
         $lookup = $this->connection->prepare('SELECT event_id FROM bookings WHERE id = ?');
@@ -184,24 +219,22 @@ final class BookingRepository
 
         return Database::transaction($this->connection, function () use ($id, $admin, $reason, $eventId): array {
             $this->event((string) $eventId, true);
-            $update = $this->connection->prepare(<<<'SQL'
-                UPDATE bookings SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(),
-                    admin_cancelled_by = ?, cancellation_reason = ?
-                WHERE id = ? AND status = 'confirmed' AND starts_at > UTC_TIMESTAMP()
-                SQL);
+            $update = $this->connection->prepare(
+                "UPDATE bookings b SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(),
+                    admin_cancelled_by = ?, cancellation_reason = ? WHERE b.id = ? AND " . self::CAN_CANCEL,
+            );
             $update->execute([$admin, $reason, $id]);
             if ($update->rowCount() !== 1) {
-                throw new BookingConflict('booking_state_conflict', 'Only a confirmed booking can be cancelled before its scheduled time.');
+                throw new BookingConflict('booking_state_conflict', 'Cancel a pending request or a confirmed booking that has yet to start.');
             }
 
             return $this->details($id);
         });
     }
 
-    public function transition(string $id, array $actor): array
+    public function transition(string $id, array $actor, string $action): array
     {
-        $customer = $actor['role'] === 'user';
-        $ownership = $customer ? 'b.customer_id = ?' : 'o.user_id = ?';
+        $ownership = $action === 'cancel' ? 'b.customer_id = ?' : 'o.user_id = ?';
         $lookup = $this->connection->prepare('SELECT b.event_id' . self::FROM . ' WHERE b.id = ? AND ' . $ownership);
         $lookup->execute([$id, $actor['id']]);
         $eventId = $lookup->fetchColumn();
@@ -209,21 +242,23 @@ final class BookingRepository
             throw new BookingConflict('booking_not_found', 'Booking not found.', 404);
         }
 
-        return Database::transaction($this->connection, function () use ($id, $actor, $customer, $ownership, $eventId): array {
+        return Database::transaction($this->connection, function () use ($id, $actor, $action, $ownership, $eventId): array {
             $this->event((string) $eventId, true);
-            $rules = $customer
-                ? "SET b.status = 'cancelled', b.cancelled_at = UTC_TIMESTAMP() WHERE b.starts_at > UTC_TIMESTAMP()"
-                : "SET b.status = 'completed', b.completed_at = UTC_TIMESTAMP() WHERE b.starts_at <= UTC_TIMESTAMP()
-                    AND e.status <> 'cancelled' AND o.verification_status = 'approved'";
+            [$changes, $condition, $message] = match ($action) {
+                'cancel' => ["b.status = 'cancelled', b.cancelled_at = UTC_TIMESTAMP()", self::CAN_CANCEL,
+                    'Cancel a pending request or a confirmed booking that has yet to start.'],
+                'confirm' => ["b.status = 'confirmed'", self::CAN_CONFIRM,
+                    'Only a pending request for an approved listing can be confirmed before it starts.'],
+                'reject' => ["b.status = 'rejected'", "b.status = 'pending'", 'Only a pending request can be rejected.'],
+                'complete' => ["b.status = 'completed', b.completed_at = UTC_TIMESTAMP()", self::CAN_COMPLETE,
+                    'Only a confirmed booking can be completed once its scheduled time arrives.'],
+            };
             $update = $this->connection->prepare(
-                'UPDATE bookings b JOIN events e ON e.id = b.event_id JOIN organizer_profiles o ON o.id = e.organizer_id '
-                    . $rules . " AND b.status = 'confirmed' AND b.id = ? AND " . $ownership,
+                'UPDATE bookings b JOIN events e ON e.id = b.event_id JOIN organizer_profiles o ON o.id = e.organizer_id'
+                    . " SET $changes WHERE b.id = ? AND $ownership AND ($condition)",
             );
             $update->execute([$id, $actor['id']]);
             if ($update->rowCount() !== 1) {
-                $message = $customer
-                    ? 'Only a confirmed booking can be cancelled before its scheduled time.'
-                    : 'Only a confirmed booking can be completed once its scheduled time arrives.';
                 throw new BookingConflict('booking_state_conflict', $message);
             }
 
@@ -295,7 +330,7 @@ final class BookingRepository
         $booking['id'] = (string) $booking['id'];
         $booking['event_id'] = (string) $booking['event_id'];
         $booking['quantity'] = (int) $booking['quantity'];
-        foreach (['is_public', 'can_cancel', 'can_complete'] as $field) {
+        foreach (['is_public', 'can_cancel', 'can_confirm', 'can_complete'] as $field) {
             $booking[$field] = (bool) $booking[$field];
         }
         foreach (['starts_at', 'created_at', 'cancelled_at', 'completed_at'] as $field) {

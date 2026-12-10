@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
-import { organizerFieldClass, organizerSaveClass } from "./form-styles";
+import { organizerFieldClass, organizerSaveClass } from "@/features/organizers/form-styles";
 
-export function AccountProfileForm({ account }: { account: { name: string; email: string } }) {
+export function AccountProfileForm({ account, compact = false }: { account: { name: string; email: string }; compact?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(account.name);
   const [busy, startTransition] = useTransition();
@@ -36,7 +36,7 @@ export function AccountProfileForm({ account }: { account: { name: string; email
   }
 
   return (
-    <form onSubmit={save} className="mt-4">
+    <form onSubmit={save} className={compact ? undefined : "mt-4"}>
       <fieldset disabled={busy} className="grid gap-4">
         <label className="grid gap-1.5 text-sm font-medium">
           Display name
@@ -46,19 +46,19 @@ export function AccountProfileForm({ account }: { account: { name: string; email
             required
             maxLength={120}
             value={name}
-            onChange={(event) => { setName(event.target.value); setSaved(false); }}
+            onChange={(event) => { setName(event.target.value); setSaved(false); setError(""); }}
             className={organizerFieldClass}
           />
         </label>
         <dl className="text-sm">
           <dt className="text-moss">Sign-in email</dt>
-          <dd className="mt-1 break-all font-medium">{account.email}</dd>
+          <dd className="mt-1 wrap-anywhere font-medium">{account.email}</dd>
         </dl>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {saved && <p role="status" className="text-sm font-medium text-forest">Account profile saved.</p>}
-        <div>
-          <button className={organizerSaveClass}>
-            {busy ? "Saving…" : "Save account profile"}
+        <div className={compact ? "flex justify-end" : undefined}>
+          <button disabled={compact && name.trim() === account.name.trim()} className={organizerSaveClass}>
+            {busy ? "Saving…" : compact ? "Save changes" : "Save account profile"}
           </button>
         </div>
       </fieldset>

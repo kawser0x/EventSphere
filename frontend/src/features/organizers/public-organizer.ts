@@ -2,17 +2,19 @@ import "server-only";
 
 import { cache } from "react";
 import { toCatalogEvent, type ApiEvent } from "@/features/events/api";
-import type { EventCategory } from "@/features/events/catalog";
 import type { ListingPagination } from "@/features/events/management";
 import type { PublicReviews } from "@/features/reviews/review";
 import { apiUrl } from "@/lib/api-url";
+import type { OrganizerCategory } from "./application";
 
 type OrganizerResponse = {
   profile: {
     slug: string;
     business_name: string;
     district: string | null;
-    category_specialization: EventCategory["id"] | null;
+    category_specialization: OrganizerCategory | null;
+    category_specializations?: OrganizerCategory[];
+    logo_path?: string | null;
     bio: string | null;
   };
   events: { data: ApiEvent[]; meta: ListingPagination };

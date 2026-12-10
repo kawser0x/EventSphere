@@ -37,7 +37,7 @@ function DownloadDocument({ document: proof, apiBase }: { document: OrganizerDoc
         {busy ? "Downloading…" : `Download ${documentTypes[proof.document_type].toLowerCase()}`}
       </button>
       <span className="block break-all text-xs text-moss">{proof.original_name}</span>
-      {error && <p role="alert" className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-sm text-danger">{error}</p>}
     </li>
   );
 }

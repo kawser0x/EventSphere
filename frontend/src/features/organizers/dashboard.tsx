@@ -5,6 +5,7 @@ import { apiUrl } from "@/lib/api-url";
 import {
   applicationStatusStyles,
   applicationStatuses,
+  organizerCategories,
   type ApplicationResponse,
   type ApplicationStatus,
   type OrganizerApplication,
@@ -18,7 +19,7 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
   const status = application.verification_status;
   const details = [
     ["District", application.district],
-    ["Category", application.category_specialization && categoryName(application.category_specialization)],
+    ["Categories", organizerCategories(application).map(categoryName).join(", ")],
     ["Phone", application.phone],
     ["Business address", application.address],
     ["Submitted", application.submitted_at && formatEventDate(application.submitted_at)],
@@ -42,7 +43,7 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
         ))}
       </dl>
       {application.rejection_reason && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mt-4 rounded-xl border border-danger-border bg-danger-surface px-4 py-3 text-sm text-danger">
           <p className="font-semibold">Rejection reason</p>
           <p className="mt-1 whitespace-pre-wrap break-words">{application.rejection_reason}</p>
         </div>
@@ -54,10 +55,10 @@ function ApplicationSummary({ application, apiBase }: { application: OrganizerAp
 
 export function OrganizerApplicationSection({ result, apiBase }: { result: ApplicationResponse | null; apiBase: string }) {
   return (
-    <section id="verification" tabIndex={-1} aria-labelledby="organizer-application" className="min-w-0 scroll-mt-24 rounded-2xl border border-line bg-white p-5 shadow-sm shadow-forest/5 sm:p-6">
+    <section id="verification" tabIndex={-1} aria-labelledby="organizer-application" className="min-w-0 scroll-mt-24 rounded-2xl border border-line bg-surface p-5 shadow-sm shadow-brand-shadow/5 sm:p-6">
       <h2 id="organizer-application" className="text-lg font-semibold tracking-tight">Verification details</h2>
       {!result ? (
-        <p role="alert" className="mt-3 text-sm text-red-700">We couldn’t load your application. Refresh the page to try again.</p>
+        <p role="alert" className="mt-3 text-sm text-danger">We couldn’t load your application. Refresh the page to try again.</p>
       ) : (
         <>
           {result.data ? (
@@ -103,17 +104,17 @@ export async function OrganizerReviewSection({ filters, pendingCount }: {
             key={filter}
             href={queueHref(filter)}
             aria-current={status === filter ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 text-sm font-medium ${status === filter ? "border-forest bg-forest text-white" : "border-line bg-white hover:border-forest/50"}`}
+            className={`rounded-full border px-4 py-2 text-sm font-medium ${status === filter ? "border-forest bg-brand text-white" : "border-line bg-surface hover:border-forest/50"}`}
           >
             {applicationStatuses[filter]}
           </Link>
         ))}
       </nav>
-      {!result && <p role="alert" className="mt-4 text-sm text-red-700">We couldn’t load the applications. Refresh the page to try again.</p>}
+      {!result && <p role="alert" className="mt-4 text-sm text-danger">We couldn’t load the applications. Refresh the page to try again.</p>}
       {result?.data.length === 0 && <p className="mt-4 text-sm text-moss">No {status} applications.</p>}
       <div className="mt-4 space-y-4">
         {result?.data.map((application) => (
-          <article key={application.id} className="rounded-[1.35rem] border border-line bg-white p-5 sm:p-6">
+          <article key={application.id} className="rounded-[1.35rem] border border-line bg-surface p-5 sm:p-6">
             <ApplicationSummary application={application} apiBase={apiBase} />
             {status === "pending" && application.documents[0] && (
               <ReviewForm

@@ -14,8 +14,7 @@ const roles = { user: "Customer", organizer: "Organizer", admin: "Admin" } as co
 const limit = 12;
 
 export default async function AdminUsers({ searchParams }: PageProps<"/dashboard/admin/users">) {
-  const { role } = await requireDashboardSession();
-  if (role !== "admin") redirect(`/dashboard/${role}`);
+  await requireDashboardSession("admin");
 
   const filters = await searchParams;
   const search = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
@@ -43,11 +42,11 @@ export default async function AdminUsers({ searchParams }: PageProps<"/dashboard
   if (result && page > totalPages) redirect(href(totalPages));
 
   return (
-    <div className="min-h-[70dvh] bg-[#f2f5ee]">
+    <div className="min-h-[70dvh] bg-workspace">
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
         <Link href="/dashboard/admin" className="text-sm font-medium underline underline-offset-4">Back to admin dashboard</Link>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">User accounts</h1>
-        <form action="/dashboard/admin/users" className="mt-5 grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <form action="/dashboard/admin/users" className="mt-5 grid items-end gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="text-sm font-medium">Search accounts<input name="q" type="search" maxLength={120} defaultValue={search} className={`${organizerFieldClass} mt-1`} /></label>
           <div>
             <label htmlFor="account-search-field" className="text-sm font-medium">Search by</label>
@@ -63,14 +62,14 @@ export default async function AdminUsers({ searchParams }: PageProps<"/dashboard
           </div>
           <button type="submit" className={`${organizerSaveClass} justify-center`}>Search</button>
         </form>
-        {!result && <p role="alert" className="mt-5 rounded-xl border border-line bg-white p-4 text-sm text-red-700">We couldn’t load accounts. Refresh to try again.</p>}
+        {!result && <p role="alert" className="mt-5 rounded-xl border border-line bg-surface p-4 text-sm text-danger">We couldn’t load accounts. Refresh to try again.</p>}
         {result && <p className="mt-5 text-sm text-moss">{result.total} {result.total === 1 ? "account" : "accounts"} found</p>}
         <div className="mt-3 space-y-3">
           {result?.users.map((user) => {
             const userRole = user.role ?? "user";
             const suspended = isAccountSuspended(user);
             return (
-              <article key={user.id} className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+              <article key={user.id} className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="wrap-anywhere text-lg font-semibold">{user.name}</h2>
@@ -78,13 +77,13 @@ export default async function AdminUsers({ searchParams }: PageProps<"/dashboard
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
                     <span className="rounded-full border border-line px-2.5 py-1">{isAccountRole(userRole) ? roles[userRole] : userRole}</span>
-                    <span className={`rounded-full border px-2.5 py-1 ${suspended ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+                    <span className={`rounded-full border px-2.5 py-1 ${suspended ? "border-danger-border bg-danger-surface text-danger" : "border-success-border bg-success-surface text-success"}`}>
                       {suspended ? "Suspended" : "Active"}
                     </span>
                   </div>
                 </header>
                 <p className="mt-3 text-sm text-moss">Joined <time dateTime={new Date(user.createdAt).toISOString()}>{formatEventDate(new Date(user.createdAt).toISOString())}</time></p>
-                {suspended && user.banReason && <p className="mt-3 whitespace-pre-wrap wrap-anywhere rounded-lg bg-red-50 p-3 text-sm text-red-800">{user.banReason}</p>}
+                {suspended && user.banReason && <p className="mt-3 whitespace-pre-wrap wrap-anywhere rounded-lg bg-danger-surface p-3 text-sm text-danger">{user.banReason}</p>}
                 {(userRole === "user" || userRole === "organizer") && <AccountActions key={`${userRole}-${suspended}`} id={user.id} role={userRole} suspended={suspended} />}
               </article>
             );

@@ -16,15 +16,20 @@ export class AccountApiError extends Error {
   }
 }
 
-export async function fetchAccountData<T>(path: string, params?: URLSearchParams): Promise<T> {
+export async function fetchAccountResponse(path: string, params?: URLSearchParams, accept = "application/json") {
   const token = await getToken();
   const response = await fetch(apiUrl(path, params), {
     cache: "no-store",
-    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    headers: { Accept: accept, Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(5000),
   });
 
   if (!response.ok) throw new AccountApiError(response.status);
 
+  return response;
+}
+
+export async function fetchAccountData<T>(path: string, params?: URLSearchParams): Promise<T> {
+  const response = await fetchAccountResponse(path, params);
   return response.json() as Promise<T>;
 }

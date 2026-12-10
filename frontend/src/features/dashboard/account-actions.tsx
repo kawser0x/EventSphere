@@ -38,13 +38,13 @@ export function AccountActions({ id, role, suspended }: { id: string; role: Mana
     <details className="mt-4 border-t border-line pt-3">
       <summary className="w-fit cursor-pointer text-sm font-semibold underline-offset-4 hover:underline">Manage account</summary>
       <fieldset disabled={busy} className="mt-3 grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl bg-[#f2f5ee] p-4">
+        <div className="rounded-xl bg-workspace p-4">
           <p className="text-sm text-moss">Change this account’s dashboard access.</p>
           <button type="button" onClick={() => apply({ action: "setRole", role: nextRole })} className={`${organizerSaveClass} mt-3`}>
             Change to {nextRole === "user" ? "customer" : "organizer"}
           </button>
         </div>
-        <div className="rounded-xl bg-[#f2f5ee] p-4">
+        <div className="rounded-xl bg-workspace p-4">
           {suspended ? (
             <button type="button" onClick={() => apply({ action: "unban" })} className={organizerSaveClass}>Restore account access</button>
           ) : (
@@ -61,7 +61,7 @@ export function AccountActions({ id, role, suspended }: { id: string; role: Mana
         </div>
       </fieldset>
       {busy && <p role="status" className="mt-2 text-sm text-moss">Saving…</p>}
-      {message && <p role="alert" className="mt-2 text-sm text-red-700">{message}</p>}
+      {message && <p role="alert" className="mt-2 text-sm text-danger">{message}</p>}
     </details>
   );
 }

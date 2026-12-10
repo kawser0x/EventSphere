@@ -37,7 +37,7 @@ export function ModerateReview({ apiBase, id, revision, hidden }: { apiBase: str
             <textarea name="reason" required rows={2} maxLength={500} className={organizerFieldClass} />
           </label>
         )}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button className={organizerSaveClass}>{busy ? "Saving…" : hidden ? "Restore review" : "Hide review"}</button>
       </fieldset>
     </form>

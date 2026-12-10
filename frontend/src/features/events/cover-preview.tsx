@@ -35,7 +35,7 @@ export function CoverPreview({ apiBase, path, title }: { apiBase: string; path: 
         className="rounded-lg border border-line px-3 py-2 text-sm font-medium hover:border-forest/50 disabled:opacity-60">
         {loading ? "Loading cover…" : "Preview cover"}
       </button>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

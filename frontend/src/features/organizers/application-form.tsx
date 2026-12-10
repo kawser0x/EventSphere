@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { eventCategories } from "@/features/events/catalog";
-import { documentTypes, type OrganizerApplication } from "./application";
+import { documentTypes, organizerCategories, type OrganizerApplication } from "./application";
+import { OrganizerCategoryFields } from "./category-fields";
 import { organizerFieldClass, organizerSaveClass } from "./form-styles";
 import { AccountRequestError, requestAccountApi } from "@/lib/account-api-client";
 
@@ -19,6 +19,7 @@ export function ApplicationForm({
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<AccountRequestError | null>(null);
+  const [categories, setCategories] = useState(() => organizerCategories(application));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +36,7 @@ export function ApplicationForm({
   }
 
   function fieldError(name: string) {
-    return error?.fields[name] ? <span id={`application-error-${name}`} className="block text-sm text-red-700">{error.fields[name]}</span> : null;
+    return error?.fields[name] ? <span id={`application-error-${name}`} className="block text-sm text-danger">{error.fields[name]}</span> : null;
   }
 
   function fieldAccessibility(name: string) {
@@ -63,42 +64,36 @@ export function ApplicationForm({
           </select>
           {fieldError("district")}
         </div>
-        <div className="grid gap-1.5 text-sm font-medium">
-          <label htmlFor="application-category">Event category</label>
-          <select id="application-category" name="category_specialization" defaultValue={application?.category_specialization ?? ""} required className={organizerFieldClass} {...fieldAccessibility("category_specialization")}>
-            <option value="">Select a category</option>
-            {eventCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          {fieldError("category_specialization")}
-        </div>
-        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
+        <label className="grid gap-1.5 text-sm font-medium">
           Business address
           <input name="address" defaultValue={application?.address ?? ""} required maxLength={250} autoComplete="street-address" className={organizerFieldClass} {...fieldAccessibility("address")} />
           {fieldError("address")}
         </label>
-        <fieldset className="grid gap-3 rounded-xl border border-line px-4 pb-4 sm:col-span-2" aria-describedby="document-guidance">
-          <legend className="px-1 text-sm font-medium">Verification documents</legend>
-          <p id="document-guidance" className="text-sm text-moss">
-            Upload at least one PDF, JPEG, or PNG. Each file can be up to 5 MB.
-            {application?.verification_status === "rejected" && " Upload the documents again when resubmitting."}
-          </p>
+        <OrganizerCategoryFields id="application-categories" selected={categories} onChange={setCategories}
+          error={error?.fields.category_specializations} />
+      </fieldset>
+
+      <fieldset disabled={busy} className="mt-6 min-w-0 rounded-2xl border border-line bg-cream p-4 sm:p-5" aria-describedby="document-guidance">
+        <legend className="px-1 text-sm font-semibold">Verification documents</legend>
+        <p id="document-guidance" className="text-sm text-moss">
+          Add at least one PDF, JPEG, or PNG file, up to 5 MB each.
+          {application?.verification_status === "rejected" && " Upload your documents again for the new review."}
+        </p>
+        <div className="mt-4 grid gap-3">
           {Object.entries(documentTypes).map(([id, name]) => (
-            <label key={id} className="grid gap-1.5 text-sm font-medium">
+            <label key={id} className="grid min-w-0 gap-1.5 text-sm font-medium">
               {name}
-              <input name={`documents[${id}]`} type="file" accept=".pdf,.jpg,.jpeg,.png"
-                className={`${organizerFieldClass} file:mr-2 file:rounded file:bg-cream-shade file:px-2 file:py-0.5 file:text-forest`}
+              <input name={`documents[${id}]`} type="file" accept=".pdf,.jpg,.jpeg,.png" className={`${organizerFieldClass} truncate bg-surface file:mr-2 file:rounded-md file:bg-cream-shade file:px-2 file:py-1 file:text-forest`}
                 {...fieldAccessibility("documents")} />
             </label>
           ))}
           {fieldError("documents")}
-        </fieldset>
-        {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error.message}</p>}
-        <div className="sm:col-span-2">
-          <button className={organizerSaveClass}>
-            {busy ? "Submitting…" : application ? "Resubmit application" : "Submit application"}
-          </button>
         </div>
       </fieldset>
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error.message}</p>}
+      <button disabled={busy} className={`${organizerSaveClass} mt-4`}>
+        {busy ? "Submitting…" : application ? "Resubmit application" : "Submit application"}
+      </button>
     </form>
   );
 }

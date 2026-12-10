@@ -26,9 +26,14 @@ final class RecommendationController
     {
         $body = (array) $request->getParsedBody();
         $fields = [];
+        $eventType = $body['event_type'] ?? null;
+        if ($eventType !== null && !in_array($eventType, ['service', 'ticketed'], true)) {
+            $fields['event_type'] = 'Choose a service package or a ticketed event.';
+        }
         $budget = $body['budget'] ?? null;
-        if ((!is_string($budget) && !is_int($budget) && !is_float($budget))
-            || !preg_match('/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', (string) $budget)) {
+        if (($budget !== null || $eventType !== 'service')
+            && ((!is_string($budget) && !is_int($budget) && !is_float($budget))
+                || !preg_match('/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', (string) $budget))) {
             $fields['budget'] = 'Enter a total budget in BDT with up to two decimal places.';
         }
         $group = $body['group_size'] ?? null;
@@ -39,15 +44,22 @@ final class RecommendationController
             $fields['group_size'] = 'Enter a group size between 1 and 1,000,000.';
         }
         $category = $body['category'] ?? null;
-        if (!in_array($category, Market::EVENT_CATEGORIES, true)) {
+        if (($category !== null || $eventType !== 'service') && !in_array($category, Market::EVENT_CATEGORIES, true)) {
             $fields['category'] = 'Choose an event category.';
         }
+        $budgetAlternatives = $body['budget_alternatives'] ?? false;
+        if (!is_bool($budgetAlternatives)) {
+            $fields['budget_alternatives'] = 'Use true or false for budget alternatives.';
+        }
         $dateValue = $body['date'] ?? null;
+        $dateMode = $body['date_mode'] ?? 'on';
         $zone = new DateTimeZone(Market::TIME_ZONE);
         $date = is_string($dateValue) && preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $dateValue)
             ? DateTimeImmutable::createFromFormat('!Y-m-d', $dateValue, $zone) : false;
         if ($date === false || $date->format('Y-m-d') !== $dateValue || $date < new DateTimeImmutable('today', $zone)) {
             $fields['date'] = 'Choose today or a future date in Bangladesh.';
+        } elseif (!in_array($dateMode, ['on', 'by'], true)) {
+            $fields['date'] = 'Choose a specific date or a deadline.';
         }
         foreach (['location' => 120, 'preferences' => 400] as $name => $limit) {
             $value = $body[$name] ?? '';
@@ -75,8 +87,10 @@ final class RecommendationController
 
         $recommendations = new EventRecommendations(new EventRepository($connection));
         $result = $recommendations->find([
-            'date' => $date, 'group_size' => $groupSize, 'budget' => (string) $budget, 'category' => $category,
+            'date' => $date, 'date_mode' => $dateMode, 'group_size' => $groupSize,
+            'budget' => $budget === null ? null : (string) $budget, 'category' => $category,
             'location' => trim($body['location'] ?? ''), 'preferences' => trim($body['preferences'] ?? ''),
+            'event_type' => $eventType, 'budget_alternatives' => $budgetAlternatives,
         ], $this->gemini->generate(...));
 
         return JsonResponse::write($response, $result);

@@ -48,37 +48,47 @@ final class EventManagementController
         return $this->json($response, $list);
     }
 
-    public function showOwned(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    public function show(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         $repository = $this->repository();
-        $userId = $request->getAttribute('auth.user')['id'];
-        $event = $repository->owned($userId, $args['id']);
+        $actor = $request->getAttribute('auth.user');
+        $event = $repository->find($actor, $args['id']);
         if ($event === null) {
             return $this->error($response, 404, 'event_not_found', 'Listing not found.');
         }
 
         return $this->json($response, [
             'data' => $event,
-            'meta' => ['can_manage' => $repository->canManage($userId), 'districts' => Market::DISTRICTS],
+            'meta' => ['can_manage' => $actor['role'] === 'admin' || $repository->canManage($actor['id']), 'districts' => Market::DISTRICTS],
         ]);
     }
 
     public function create(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $repository = $this->repository();
-        $userId = $request->getAttribute('auth.user')['id'];
-        if (!$repository->canManage($userId)) {
+        $actor = $request->getAttribute('auth.user');
+        $admin = $actor['role'] === 'admin';
+        if (!$admin && !$repository->canManage($actor['id'])) {
             return $this->verificationRequired($response);
         }
 
-        [$fields, $errors] = $this->validate((array) $request->getParsedBody());
+        $body = (array) $request->getParsedBody();
+        [$fields, $errors] = $this->validate($body);
+        $organizerId = $admin ? ($body['organizer_id'] ?? null) : null;
+        if ($admin && !$this->validId($organizerId)) {
+            $errors['organizer_id'] = 'Choose an approved organizer.';
+        }
         if ($errors !== []) {
             return $this->error($response, 422, 'validation_error', 'Check the listing fields.', $errors);
         }
 
-        $event = $repository->create($userId, $fields);
-
-        return $event === null ? $this->verificationRequired($response) : $this->json($response, ['data' => $event], 201);
+        $event = $repository->create($actor, $fields, $admin ? (string) $organizerId : null);
+        if ($event !== null) {
+            return $this->json($response, ['data' => $event], 201);
+        }
+        return $admin
+            ? $this->error($response, 422, 'organizer_unavailable', 'Choose an approved organizer.', ['organizer_id' => 'Choose an approved organizer.'])
+            : $this->verificationRequired($response);
     }
 
     public function update(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
@@ -94,16 +104,18 @@ final class EventManagementController
     private function change(ServerRequestInterface $request, ResponseInterface $response, string $id, bool $cancel): ResponseInterface
     {
         $repository = $this->repository();
-        $userId = $request->getAttribute('auth.user')['id'];
-        if ($repository->owned($userId, $id) === null) {
+        $actor = $request->getAttribute('auth.user');
+        $event = $repository->find($actor, $id);
+        if ($event === null) {
             return $this->error($response, 404, 'event_not_found', 'Listing not found.');
         }
-        if (!$repository->canManage($userId)) {
+        $admin = $actor['role'] === 'admin';
+        if (!$admin && !$repository->canManage($actor['id'])) {
             return $this->verificationRequired($response);
         }
 
         $body = (array) $request->getParsedBody();
-        [$fields, $errors] = $cancel ? [[], []] : $this->validate($body);
+        [$fields, $errors] = $cancel ? [[], []] : $this->validate($body, $admin ? $event['event_date'] : null);
         $revision = $this->revision($body);
         if ($revision === false) {
             $errors['revision'] = 'Reload the listing and try again.';
@@ -113,7 +125,7 @@ final class EventManagementController
         }
 
         try {
-            $changed = $cancel ? $repository->cancel($userId, $id, $revision) : $repository->update($userId, $id, $revision, $fields);
+            $changed = $cancel ? $repository->cancel($actor, $id, $revision) : $repository->update($actor, $id, $revision, $fields);
         } catch (BookingConflict $error) {
             return $this->error($response, $error->status, $error->errorCode, $error->getMessage());
         }
@@ -121,7 +133,7 @@ final class EventManagementController
             return $this->conflict($response);
         }
 
-        return $this->json($response, ['data' => $repository->owned($userId, $id)]);
+        return $this->json($response, ['data' => $repository->find($actor, $id)]);
     }
 
     public function reviewQueue(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -129,15 +141,30 @@ final class EventManagementController
         $status = $request->getQueryParams()['status'] ?? 'pending';
         $search = $request->getQueryParams()['q'] ?? '';
         $page = $this->page($request);
-        if ($page === false || !in_array($status, ['pending', 'approved', 'rejected', 'cancelled', 'completed'], true)) {
+        if ($page === false || !in_array($status, ['all', 'pending', 'approved', 'rejected', 'cancelled', 'completed'], true)) {
             return $this->error($response, 422, 'validation_error', 'Choose a valid status and page.');
         }
 
-        if (!is_string($search) || !mb_check_encoding($search, 'UTF-8') || mb_strlen(trim($search), 'UTF-8') > 120) {
+        if (!$this->validSearch($search)) {
             return $this->error($response, 422, 'validation_error', 'Search using up to 120 characters.');
         }
 
         return $this->json($response, $this->repository()->reviewQueue($status, $page, trim($search)));
+    }
+
+    public function organizers(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $params = $request->getQueryParams();
+        $search = $params['q'] ?? '';
+        $id = $params['id'] ?? null;
+        $page = $this->page($request);
+        if ($page === false || !$this->validSearch($search) || ($id !== null && !$this->validId($id))) {
+            return $this->error($response, 422, 'validation_error', 'Choose a valid organizer, search, and page.');
+        }
+
+        $result = $this->repository()->organizers($page, trim($search), $id === null ? null : (string) $id);
+        $result['meta']['districts'] = Market::DISTRICTS;
+        return $this->json($response, $result);
     }
 
     public function review(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
@@ -170,7 +197,7 @@ final class EventManagementController
         return $this->json($response, ['data' => ['status' => $status]]);
     }
 
-    private function validate(array $body): array
+    private function validate(array $body, ?string $existingDate = null): array
     {
         $fields = [];
         $errors = [];
@@ -197,9 +224,11 @@ final class EventManagementController
 
         if (isset($fields['event_date'])) {
             $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $fields['event_date'], new DateTimeZone(Market::TIME_ZONE));
-            if ($date === false || $date->format('Y-m-d\TH:i') !== $fields['event_date'] || $date <= new DateTimeImmutable()) {
+            $unchanged = $existingDate !== null && substr($existingDate, 0, 16) === $fields['event_date'];
+            if ($date === false || $date->format('Y-m-d\TH:i') !== $fields['event_date'] || (!$unchanged && $date <= new DateTimeImmutable())) {
                 $errors['event_date'] = 'Choose a valid future date and time in Bangladesh.';
             } else {
+                $date = $unchanged ? new DateTimeImmutable($existingDate) : $date;
                 $fields['event_date'] = $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
             }
         }
@@ -225,6 +254,16 @@ final class EventManagementController
         return is_bool($value) ? false : filter_var($value, FILTER_VALIDATE_INT, ['options' => [
             'min_range' => 1, 'max_range' => 4294967295,
         ]]);
+    }
+
+    private function validId(mixed $id): bool
+    {
+        return (is_int($id) || is_string($id)) && preg_match('/\A[1-9][0-9]{0,19}\z/', (string) $id) === 1;
+    }
+
+    private function validSearch(mixed $search): bool
+    {
+        return is_string($search) && mb_check_encoding($search, 'UTF-8') && mb_strlen(trim($search), 'UTF-8') <= 120;
     }
 
     private function page(ServerRequestInterface $request): int|false

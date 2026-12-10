@@ -29,10 +29,10 @@ export function SaveEventButton({ apiBase, eventId, initiallySaved, inSavedList 
   return (
     <div>
       <button type="button" onClick={toggleSave} disabled={busy || (inSavedList && !saved)}
-        className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold outline-offset-2 transition-colors hover:border-forest/50 focus-visible:outline-2 focus-visible:outline-forest disabled:opacity-60">
+        className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold outline-offset-2 transition-colors hover:border-forest/50 focus-visible:outline-2 focus-visible:outline-forest disabled:opacity-60">
         {busy ? "Saving…" : inSavedList ? "Remove from saved" : saved ? "Unsave event" : "Save event"}
       </button>
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

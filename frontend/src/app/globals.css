@@ -1,13 +1,53 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cream: #fcfcf7;
-  --color-cream-shade: #eff2e8;
-  --color-line: #dfe6db;
-  --color-forest: #17392c;
-  --color-deep-forest: #112e24;
-  --color-moss: #435b4e;
-  --color-sage: #bdcfc3;
+  --color-cream: light-dark(#fcfcf7, #121d17);
+  --color-cream-shade: light-dark(#eff2e8, #243429);
+  --color-workspace: light-dark(#f2f5ee, #0f1914);
+  --color-surface: light-dark(#ffffff, #1a2820);
+  --color-selected: light-dark(#e3eddc, #2b4635);
+  --color-line: light-dark(#dfe6db, #3c5044);
+  --color-forest: light-dark(#17392c, #e3efe6);
+  --color-deep-forest: light-dark(#112e24, #f3faf4);
+  --color-moss: light-dark(#435b4e, #b2c6b7);
+  --color-sage: light-dark(#bdcfc3, #789284);
+  --color-brand: light-dark(#17392c, #327358);
+  --color-brand-hover: light-dark(#112e24, #387b5e);
+  --color-brand-deep: light-dark(#112e24, #142e23);
+  --color-brand-shadow: light-dark(#17392c, #050b08);
+  --color-on-brand: #fcfcf7;
   --color-citrus: #d8ef9f;
   --color-citrus-hover: #cbe982;
+  --color-on-citrus: #17392c;
+  --color-danger: light-dark(#991b1b, #ffb6b8);
+  --color-danger-surface: light-dark(#fef2f2, #3a2226);
+  --color-danger-border: light-dark(#fecaca, #865158);
+  --color-warning: light-dark(#78350f, #f7d18e);
+  --color-warning-surface: light-dark(#fffbeb, #382b19);
+  --color-warning-border: light-dark(#fde68a, #795d37);
+  --color-success: light-dark(#064e3b, #a6e8c0);
+  --color-success-surface: light-dark(#ecfdf5, #1e382a);
+  --color-success-border: light-dark(#a7f3d0, #426c55);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (min-width: 64rem) {
+  .workspace-sidebar {
+    position: sticky;
+    top: var(--workspace-header-height);
+    height: calc(100dvh - var(--workspace-header-height));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
 }

@@ -1,12 +1,12 @@
 import Link from "next/link";
+import { StatusPage } from "@/components/layout/status-page";
+import { organizerSaveClass, organizerSecondaryClass } from "@/features/organizers/form-styles";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-12">
-      <h1 className="text-4xl font-semibold tracking-tight">Page not found</h1>
-      <Link href="/explore" className="mt-5 inline-block rounded-full bg-citrus px-5 py-3 text-sm font-semibold outline-offset-4 hover:bg-citrus-hover focus-visible:outline-2">
-        Browse events <span aria-hidden="true">→</span>
-      </Link>
-    </div>
+    <StatusPage code={404} title="Page not found" description="The address may be incorrect or the page may have moved.">
+      <Link href="/explore" className={organizerSaveClass}>Browse events</Link>
+      <Link href="/" className={organizerSecondaryClass}>Go home</Link>
+    </StatusPage>
   );
 }

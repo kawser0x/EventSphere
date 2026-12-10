@@ -1,24 +1,28 @@
+import Image from "next/image";
 import Link from "next/link";
-import { SignOutButton } from "@/features/auth/sign-out-button";
-import { formatEventDate } from "@/features/events/catalog";
+import type { PostSummary } from "@/features/blogs/data";
+import { BookingAction } from "@/features/bookings/booking-action";
+import { bookingStatuses, type Booking } from "@/features/bookings/booking";
+import { formatEventDate, formatEventPrice, formatEventTime } from "@/features/events/catalog";
 import { fetchAccountData } from "@/lib/api-profile";
 import { apiUrl } from "@/lib/api-url";
-import { AccountProfileForm } from "./account-profile-form";
 import {
   applicationStatusStyles,
   type ApplicationResponse,
   type OrganizerOverview,
 } from "./application";
-import { BusinessProfileForm } from "./business-profile-form";
-import { OrganizerApplicationSection } from "./dashboard";
-import { OrganizerNavigation } from "./organizer-navigation";
+import { organizerSaveClass } from "./form-styles";
+import { OverviewRetry } from "./overview-retry";
 
-const panelClass = "min-w-0 scroll-mt-24 rounded-2xl border border-line bg-white shadow-sm shadow-forest/5";
-const metrics = [
-  { key: "total", label: "Total listings", accent: "bg-[#e5ede3] text-forest", dot: "bg-forest" },
-  { key: "published", label: "Published", accent: "bg-[#e8f1da] text-[#315b32]", dot: "bg-[#4b7a49]" },
-  { key: "pending", label: "In review", accent: "bg-[#fcf1d9] text-[#79551c]", dot: "bg-[#a96d18]" },
-] as const;
+const workspace = "/dashboard/organizer";
+const newListing = `${workspace}/events/new`;
+const panel = "min-w-0 rounded-2xl border border-line bg-surface shadow-sm shadow-brand-shadow/5";
+const panelHeading = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-3.5 sm:px-5";
+const textLink = "rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest";
+const secondaryAction = "inline-flex min-h-9 items-center justify-center rounded-lg border border-line px-3 py-1.5 text-sm font-semibold outline-offset-2 hover:bg-cream-shade focus-visible:outline-2 focus-visible:outline-forest";
+const heading = "text-[clamp(1.65rem,4vw,2.25rem)] leading-tight font-semibold tracking-tight text-deep-forest";
+const metricsGrid = "grid gap-2.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4";
+const number = new Intl.NumberFormat("en-BD");
 const listingStatuses = {
   approved: "Approved",
   pending: "In review",
@@ -26,53 +30,67 @@ const listingStatuses = {
   completed: "Completed",
   cancelled: "Cancelled",
 } as const;
-
-const verification = {
-  not_started: {
-    title: "Verify your business",
-    description: "Submit your business details and a supporting document so an admin can review your account.",
-    action: "Start verification",
-    target: "#verification",
-  },
-  pending: {
-    title: "Review in progress",
-    description: "An admin is reviewing the business details and documents you submitted.",
-    action: "View submission",
-    target: "#verification",
-  },
-  approved: {
-    title: "Business verified",
-    description: "You can now maintain your business phone, event specialty and description.",
-    action: "Edit business profile",
-    target: "#business-profile",
-  },
-  rejected: {
-    title: "Changes requested",
-    description: "Read the review feedback, update your application and submit it again.",
-    action: "Review feedback",
-    target: "#verification",
-  },
-  unavailable: {
-    title: "Verification unavailable",
-    description: "We couldn’t load your verification status. Refresh to try again.",
-    action: null,
-    target: null,
-  },
+const verificationStatuses = {
+  approved: "Verified organizer",
+  pending: "Verification in review",
+  rejected: "Verification rejected",
 } as const;
 
-function ListingMetrics({ counts }: { counts: OrganizerOverview["counts"] | undefined }) {
+type BlogOverviewData = { data: Pick<PostSummary, "id" | "title">[]; meta: { total: number } };
+
+function OverviewHeader({ accountName, application }: { accountName: string; application: ApplicationResponse | null }) {
+  const profile = application?.data;
+  const status = profile?.verification_status;
+  const action = status === "approved"
+    ? { label: "Create listing", href: newListing }
+    : { label: status === "rejected" ? "Update verification" : "Complete verification", href: `${workspace}/verification` };
+  const statusStyle = status ? applicationStatusStyles[status] : "border-line bg-surface text-moss";
+
   return (
-    <dl aria-label="Listing totals" className="grid min-w-0 grid-cols-3 gap-2 sm:gap-4">
-      {metrics.map(({ key, label, accent, dot }) => (
-        <div key={key} className="min-w-0 rounded-xl border border-line bg-white px-3 py-4 shadow-sm shadow-forest/5 sm:rounded-2xl sm:p-5">
-          <dt className="flex min-h-8 items-center gap-2 text-[0.72rem] font-medium leading-tight text-moss sm:min-h-6 sm:text-sm">
-            <span className={`grid size-4 shrink-0 place-items-center rounded-full sm:size-6 ${accent}`} aria-hidden="true">
-              <span className={`size-1.5 rounded-full ${dot}`} />
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className={heading}>Organizer overview</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2.5">
+          {application?.meta.logo_path && (
+            <Image src={application.meta.logo_path} width={28} height={28} alt="" unoptimized
+              className="size-7 shrink-0 rounded-md border border-line bg-surface object-contain" />
+          )}
+          <p className="wrap-anywhere text-sm font-medium text-moss">{profile?.business_name ?? accountName}</p>
+          {application && (
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusStyle}`}>
+              {status ? verificationStatuses[status] : "Verification not started"}
             </span>
-            {label}
-          </dt>
-          <dd className="mt-2 text-[clamp(1.35rem,3vw,2.25rem)] leading-none font-semibold tracking-tight tabular-nums">
-            {counts ? counts[key] : <span aria-label="Unavailable">—</span>}
+          )}
+        </div>
+        {!application && <div className="mt-2"><OverviewRetry message="We couldn’t load your verification status." /></div>}
+      </div>
+      {status === "pending" ? (
+        <Link href={action.href} className={secondaryAction}>View verification</Link>
+      ) : application && (
+        <Link href={action.href} className={`${organizerSaveClass} min-h-11 items-center gap-2`}>
+          {status === "approved" && <span aria-hidden="true" className="text-lg leading-none">+</span>}
+          {action.label}
+        </Link>
+      )}
+    </header>
+  );
+}
+
+function OverviewMetrics({ overview, publishedPosts }: { overview: OrganizerOverview | null; publishedPosts?: number }) {
+  const metrics = [
+    { label: "Pending requests", count: overview?.bookings?.counts.pending },
+    { label: "Upcoming confirmed bookings", count: overview?.bookings?.counts.upcoming },
+    { label: "Published listings", count: overview?.counts.published },
+    { label: "Published posts", count: publishedPosts },
+  ];
+
+  return (
+    <dl aria-label="Organizer totals" className={metricsGrid}>
+      {metrics.map(({ label, count }) => (
+        <div key={label} className={`${panel} flex items-center justify-between gap-3 px-4 py-3 sm:flex-col sm:items-start sm:gap-2 sm:px-5 sm:py-4`}>
+          <dt className="text-sm leading-snug font-medium text-moss">{label}</dt>
+          <dd className="text-2xl leading-none font-semibold tracking-tight tabular-nums sm:mt-auto sm:text-3xl">
+            {count === undefined ? <span className="text-sm font-medium text-moss">Unavailable</span> : number.format(count)}
           </dd>
         </div>
       ))}
@@ -80,159 +98,168 @@ function ListingMetrics({ counts }: { counts: OrganizerOverview["counts"] | unde
   );
 }
 
-function ListingTable({ overview, approved }: { overview: OrganizerOverview | null; approved: boolean }) {
+function BookingRequest({ booking, apiBase }: { booking: Booking; apiBase: string }) {
+  const ticketed = booking.event_type === "ticketed";
+  const unit = ticketed ? "ticket" : "guest";
+
   return (
-    <section id="listings" tabIndex={-1} aria-labelledby="listings-heading" className={`${panelClass} overflow-hidden`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
-        <h2 id="listings-heading" className="text-lg font-semibold tracking-tight">Recent listings</h2>
-        {approved && <Link href="/dashboard/organizer/events" className="rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:border-forest/50">Manage listings</Link>}
-      </div>
-      {!overview ? (
-        <p role="alert" className="px-5 py-8 text-sm text-red-700 sm:px-6">We couldn’t load your listings. Refresh to try again.</p>
-      ) : overview.recent_events.length === 0 ? (
-        <div className="flex min-h-44 flex-col items-center justify-center px-5 py-7 text-center">
-          <span aria-hidden="true" className="grid size-12 place-items-center rounded-[0.95rem] bg-cream-shade text-forest">
-            <span className="relative grid h-[1.15rem] w-[1.3rem] place-items-center rounded-[4px] border-[1.5px] border-current before:absolute before:inset-x-0 before:top-1 before:border-t-[1.5px] after:mt-1.5 after:size-1 after:rounded-full after:bg-current" />
+    <li className="px-4 py-3.5 sm:px-5">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-forest [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 grow basis-48">
+            <span className="block wrap-anywhere text-sm font-semibold">{booking.event_title}</span>
+            <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-moss">
+              <time dateTime={booking.starts_at}>{formatEventDate(booking.starts_at)}{ticketed && ` · ${formatEventTime(booking.starts_at)}`}</time>
+              <span aria-hidden="true">·</span>
+              <span>{number.format(booking.quantity)} {unit}{booking.quantity === 1 ? "" : "s"}</span>
+            </span>
           </span>
-          <p className="mt-3 text-sm font-semibold text-deep-forest">No listings yet.</p>
+          <span className="flex items-center gap-3">
+            <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${bookingStatuses.pending.style}`}>Pending</span>
+            <span className={`${secondaryAction} gap-2 group-open:bg-cream-shade`}>
+              Review<span className="sr-only"> booking #{booking.id}</span>
+              <span aria-hidden="true" className="size-1.5 -translate-y-0.5 rotate-45 border-r border-b border-current group-open:translate-y-0.5 group-open:rotate-[225deg]" />
+            </span>
+          </span>
+        </summary>
+        <div className="mt-3 rounded-xl border border-line bg-cream px-3 py-3 sm:px-4">
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div className="min-w-0"><dt className="text-xs text-moss">Customer</dt><dd className="wrap-anywhere font-medium">{booking.customer_name}</dd></div>
+            <div><dt className="text-xs text-moss">Total</dt><dd className="font-medium">{formatEventPrice(booking.total_price)}</dd></div>
+          </dl>
+          {!booking.can_confirm && <p className="mt-2 text-sm text-moss">This request is no longer eligible for confirmation.</p>}
+          <BookingAction apiBase={apiBase} id={booking.id} action="decision" canConfirm={booking.can_confirm} />
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function BookingRequests({ bookings }: { bookings: OrganizerOverview["bookings"] | undefined }) {
+  const apiBase = apiUrl("").href;
+
+  return (
+    <section aria-labelledby="booking-requests" className={panel}>
+      <div className={panelHeading}>
+        <h2 id="booking-requests" className="font-semibold tracking-tight">Booking requests</h2>
+        <Link href={`${workspace}/bookings?status=pending`} className={`${textLink} py-2 text-sm`}>View all requests <span aria-hidden="true">→</span></Link>
+      </div>
+      {!bookings ? (
+        <div className="px-4 py-3 sm:px-5"><OverviewRetry message="We couldn’t load your booking requests." /></div>
+      ) : bookings.pending_requests.length === 0 ? (
+        <div className="px-4 py-4 sm:px-5">
+          <p className="text-sm font-medium">No pending booking requests</p>
+          <p className="mt-1 text-sm text-moss">New requests will appear here for review.</p>
         </div>
       ) : (
-        <table className="w-full table-fixed text-left text-sm">
-          <caption className="sr-only">Your five most recent listings</caption>
-          <thead className="bg-[#f6f8f3] text-xs text-moss">
-            <tr>
-              <th scope="col" className="px-5 py-3 font-medium sm:px-6">Event</th>
-              <th scope="col" className="hidden w-28 px-2 py-3 font-medium md:table-cell">Event date</th>
-              <th scope="col" className="w-28 py-3 pr-5 pl-1 text-right font-medium sm:w-31 sm:pr-6">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {overview.recent_events.map((listing) => {
-              const style = listing.is_public
-                ? applicationStatusStyles.approved
-                : applicationStatusStyles[listing.status as keyof typeof applicationStatusStyles] ?? "border-line bg-cream-shade text-moss";
-              return (
-                <tr key={listing.id} className="transition-colors hover:bg-cream/65">
-                  <th scope="row" className="px-5 py-3.5 font-medium sm:px-6">
-                    {listing.is_public ? (
-                      <Link href={`/events/${listing.slug}`}
-                        className="wrap-anywhere rounded-sm underline decoration-moss/45 underline-offset-4 hover:decoration-current focus-visible:outline-2">
-                        {listing.title}
-                      </Link>
-                    ) : <span className="wrap-anywhere">{listing.title}</span>}
-                    <time dateTime={listing.event_date} className="mt-1 block text-xs text-moss md:hidden">
-                      {formatEventDate(listing.event_date)}
-                    </time>
-                  </th>
-                  <td className="hidden px-2 py-3.5 text-xs text-moss md:table-cell">
-                    <time dateTime={listing.event_date}>{formatEventDate(listing.event_date)}</time>
-                  </td>
-                  <td className="py-3.5 pr-5 pl-1 text-right sm:pr-6">
-                    <span className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-1 text-[0.69rem] leading-tight font-medium ${style}`}>
-                      {listing.is_public ? "Published" : listingStatuses[listing.status]}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ul className="divide-y divide-line">
+          {bookings.pending_requests.map((booking) => <BookingRequest key={booking.id} booking={booking} apiBase={apiBase} />)}
+        </ul>
       )}
     </section>
   );
 }
 
-function VerificationOverview({ application }: { application: ApplicationResponse | null }) {
-  const status = application ? application.data?.verification_status ?? "not_started" : "unavailable";
-  const content = verification[status];
+function RecentListings({ overview, approved }: { overview: OrganizerOverview | null; approved: boolean }) {
+  return (
+    <section id="listings" aria-labelledby="recent-listings" className={`${panel} scroll-mt-24`}>
+      <div className={panelHeading}>
+        <h2 id="recent-listings" className="font-semibold tracking-tight">Recent listings</h2>
+        <Link href={`${workspace}/events`} className={`${textLink} py-2 text-sm`}>Manage listings</Link>
+      </div>
+      {!overview ? (
+        <div className="px-4 py-3 sm:px-5"><OverviewRetry message="We couldn’t load your listings." /></div>
+      ) : overview.recent_events.length === 0 ? (
+        <div className="px-4 py-4 text-sm sm:px-5">
+          <p className="font-medium">No listings yet</p>
+          {approved ? (
+            <Link href={newListing} className={`${textLink} mt-2 inline-block underline`}>Create your first listing</Link>
+          ) : <p className="mt-1 text-moss">Create a listing once your verification is approved.</p>}
+        </div>
+      ) : (
+        <ul className="divide-y divide-line">
+          {overview.recent_events.map((listing) => {
+            const label = listing.is_public ? "Published" : listingStatuses[listing.status];
+            const style = listing.is_public || listing.status === "approved"
+              ? applicationStatusStyles.approved
+              : listing.status === "pending" || listing.status === "rejected"
+                ? applicationStatusStyles[listing.status]
+                : "border-line bg-cream-shade text-moss";
+            return (
+              <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  {listing.is_public ? (
+                    <Link href={`/events/${listing.slug}`} className={`${textLink} wrap-anywhere text-sm`}>{listing.title}</Link>
+                  ) : <p className="wrap-anywhere text-sm font-semibold">{listing.title}</p>}
+                  <time dateTime={listing.event_date} className="mt-1 block text-xs text-moss">{formatEventDate(listing.event_date)}</time>
+                </div>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function BlogOverview({ posts }: { posts: BlogOverviewData | null }) {
+  const latest = posts?.data[0];
 
   return (
-    <section aria-labelledby="verification-status-heading"
-      className="relative isolate flex min-h-57 min-w-0 flex-col overflow-hidden rounded-2xl bg-deep-forest p-5 text-cream shadow-sm sm:p-6 md:col-start-2 md:row-start-1">
-      <div aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#375b3f_0%,transparent_74%)]" />
-      <div className="flex items-center gap-2.5 text-xs font-medium text-[#e0edda]">
-        <span className="grid size-7 place-items-center rounded-lg border border-white/20 bg-white/10 text-sm text-citrus" aria-hidden="true">
-          {status === "approved" ? "✓" : <span className="size-2 rounded-full border border-current" />}
-        </span>
-        Organizer verification
+    <section aria-labelledby="blog-overview" className={panel}>
+      <div className={panelHeading}>
+        <h2 id="blog-overview" className="font-semibold tracking-tight">Blog posts</h2>
+        <Link href="/blogs/new" className={`${textLink} py-2 text-sm`}>Write a post</Link>
       </div>
-      <h2 id="verification-status-heading" className="mt-4 text-[1.3rem] leading-tight font-semibold tracking-tight">{content.title}</h2>
-      <p className="mt-2 mb-5 max-w-72 text-sm leading-relaxed text-[#d5e4d7]">{content.description}</p>
-      {content.target && (
-        <a href={content.target}
-          className="mt-auto inline-flex w-fit items-center gap-2 rounded-lg bg-citrus px-3.5 py-2.5 text-sm font-semibold text-deep-forest outline-offset-4 hover:bg-citrus-hover focus-visible:outline-2 focus-visible:outline-citrus">
-          {content.action}
-          <span aria-hidden="true">→</span>
-        </a>
-      )}
+      <div className="space-y-3 px-4 py-4 sm:px-5">
+        {!posts ? <OverviewRetry message="We couldn’t load your blog posts." /> : latest ? (
+          <div>
+            <p className="mb-1 text-xs text-moss">Latest post</p>
+            <Link href={`/blogs/${latest.id}`} className={`${textLink} wrap-anywhere text-sm underline`}>{latest.title}</Link>
+          </div>
+        ) : <p className="text-sm text-moss">You haven’t published a post yet.</p>}
+        <Link href={`${workspace}/blogs`} className={`${textLink} inline-block text-sm`}>View all posts <span aria-hidden="true">→</span></Link>
+      </div>
     </section>
   );
 }
 
-export async function OrganizerDashboard({ account }: { account: { name: string; email: string } }) {
-  const [application, dashboard] = await Promise.all([
+export function OrganizerOverviewLoading() {
+  return (
+    <div className="space-y-5" aria-busy="true">
+      <h1 className={heading}>Organizer overview</h1>
+      <p role="status" className="sr-only">Loading organizer overview</p>
+      <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">
+        <div className={metricsGrid}>
+          {[0, 1, 2, 3].map((item) => <div key={item} className={`${panel} h-14 sm:h-25`} />)}
+        </div>
+        <div className={`${panel} h-28`} />
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className={`${panel} h-28`} />
+          <div className={`${panel} h-28`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export async function OrganizerDashboard({ account }: { account: { name: string } }) {
+  const [application, dashboard, posts] = await Promise.all([
     fetchAccountData<ApplicationResponse>("organizer/application").catch(() => null),
     fetchAccountData<{ data: OrganizerOverview }>("organizer/dashboard").catch(() => null),
+    fetchAccountData<BlogOverviewData>("blogs/me").catch(() => null),
   ]);
-  const apiBase = apiUrl("").href;
-  const profile = application?.data;
-  const approved = profile?.verification_status === "approved" ? profile : null;
-  const workspaceName = profile?.business_name ?? account.name;
-  const initials = workspaceName.trim().split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toLocaleUpperCase();
+  const overview = dashboard?.data ?? null;
 
   return (
-    <div className="min-h-[72dvh] bg-[#f2f5ee]">
-      <div className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 py-6 sm:px-8 sm:py-8 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6 lg:px-10">
-        <aside className="sticky top-24 hidden min-w-0 rounded-2xl border border-line bg-white p-3 shadow-sm shadow-forest/5 lg:block">
-          <div className="mb-3 flex min-w-0 items-center gap-3 border-b border-line px-2 pt-2 pb-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest text-sm font-semibold text-citrus" aria-hidden="true">
-              {initials || "ES"}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold" title={workspaceName}>{workspaceName}</p>
-              <p className="mt-0.5 truncate text-xs text-moss">{profile?.district ?? "Organizer workspace"}</p>
-            </div>
-          </div>
-          <OrganizerNavigation approved={Boolean(approved)} />
-        </aside>
-
-        <div className="min-w-0 space-y-5">
-          <header id="overview" tabIndex={-1} className="flex scroll-mt-24 items-start justify-between gap-3 sm:items-center">
-            <div className="min-w-0">
-              <h1 className="text-[clamp(1.5rem,3.3vw,2.3rem)] leading-tight font-semibold tracking-[-0.038em] text-deep-forest">
-                Organizer dashboard
-              </h1>
-              <p className="mt-1 wrap-anywhere text-sm text-moss lg:hidden">{workspaceName}</p>
-            </div>
-            <div className="shrink-0"><SignOutButton /></div>
-          </header>
-          <div className="rounded-xl border border-line bg-white p-1.5 lg:hidden">
-            <OrganizerNavigation approved={Boolean(approved)} mobile />
-          </div>
-          <ListingMetrics counts={dashboard?.data.counts} />
-
-          <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14.5rem,0.55fr)] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
-            <VerificationOverview application={application} />
-            <ListingTable overview={dashboard?.data ?? null} approved={Boolean(approved)} />
-          </div>
-
-          <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14.5rem,0.55fr)] 2xl:grid-cols-[minmax(0,1fr)_19rem]">
-            <div className="min-w-0 space-y-4">
-              <OrganizerApplicationSection result={application} apiBase={apiBase} />
-              {approved && (
-                <section id="business-profile" tabIndex={-1} aria-labelledby="business-profile-heading" className={`${panelClass} p-5 sm:p-6`}>
-                  <h2 id="business-profile-heading" className="text-lg font-semibold tracking-tight">Business profile</h2>
-                  <BusinessProfileForm profile={approved} apiBase={apiBase} />
-                </section>
-              )}
-            </div>
-            <section id="account-profile" tabIndex={-1} aria-labelledby="account-profile-heading" className={`${panelClass} p-5 sm:p-6`}>
-              <h2 id="account-profile-heading" className="text-lg font-semibold tracking-tight">Account profile</h2>
-              <AccountProfileForm account={account} />
-            </section>
-          </div>
-        </div>
+    <div className="space-y-5">
+      <OverviewHeader accountName={account.name} application={application} />
+      <OverviewMetrics overview={overview} publishedPosts={posts?.meta.total} />
+      <BookingRequests bookings={overview?.bookings} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <RecentListings overview={overview} approved={application?.data?.verification_status === "approved"} />
+        <BlogOverview posts={posts} />
       </div>
     </div>
   );

@@ -3,7 +3,15 @@ import type { ListingPagination } from "@/features/events/management";
 
 export type ReviewStatus = "published" | "hidden" | "removed";
 
-export type Review = {
+export const ratingDimensions = [
+  { key: "rating_quality", label: "Organization quality" },
+  { key: "rating_behavior", label: "Behavior and professionalism" },
+  { key: "rating_value", label: "Value for money" },
+] as const;
+
+export type ReviewDimensions = Record<(typeof ratingDimensions)[number]["key"], number | null>;
+
+export type Review = ReviewDimensions & {
   id: string;
   rating: number | null;
   comment: string;
@@ -22,6 +30,6 @@ export type BookingReview = {
 };
 
 export type PublicReviews = {
-  data: { id: string; reviewer_name: string; rating: number; comment: string; created_at: string; event_title?: string }[];
+  data: (ReviewDimensions & { id: string; reviewer_name: string; rating: number; comment: string; created_at: string; event_title?: string })[];
   meta: ListingPagination & { organizer_rating: { average: number | null; count: number } };
 };

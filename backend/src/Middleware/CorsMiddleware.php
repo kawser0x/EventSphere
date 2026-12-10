@@ -13,7 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class CorsMiddleware implements MiddlewareInterface
 {
-    private const ALLOWED_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'];
+    private const ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
     /** @param list<string> $allowedOrigins */
     public function __construct(
