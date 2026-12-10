@@ -23,4 +23,4 @@ RUN composer dump-autoload --no-dev --optimize \
     && install -d -o www-data -g www-data storage/cache storage/private
 
 EXPOSE 10000
-CMD ["sh", "-c", "php vendor/bin/phinx migrate && exec apache2-foreground"]
+CMD ["sh", "-c", "php docker/create-database.php && php vendor/bin/phinx migrate && exec apache2-foreground"]
