@@ -10,14 +10,16 @@ import { HomeBlogSection } from "@/features/home/home-blog-section";
 import { HomeSections } from "@/features/home/home-sections";
 
 async function FeaturedEvents() {
-  const featured = await listEvents({ featured: true, perPage: 3 }).catch(() => null);
+  const perPage = 3;
+  const featured = await listEvents({ featured: true, perPage }).catch(() => null);
+  const selection = featured?.events.length ? featured : await listEvents({ perPage }).catch(() => null);
 
-  if (!featured) return <CatalogUnavailable message="Featured events are temporarily unavailable." />;
-  if (featured.events.length === 0) return <p className="text-moss">There are no featured events right now.</p>;
+  if (!selection) return <CatalogUnavailable message="Featured events are temporarily unavailable." />;
+  if (selection.events.length === 0) return <p className="text-moss">No events have been published yet.</p>;
 
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {featured.events.map((event) => <EventCard key={event.id} event={event} />)}
+      {selection.events.map((event) => <EventCard key={event.id} event={event} />)}
     </div>
   );
 }
