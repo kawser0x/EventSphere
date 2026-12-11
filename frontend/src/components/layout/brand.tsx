@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export function Brand({ onDark = false }: { onDark?: boolean }) {
@@ -9,15 +10,14 @@ export function Brand({ onDark = false }: { onDark?: boolean }) {
         onDark ? "text-on-brand focus-visible:outline-citrus" : "text-forest focus-visible:outline-forest"
       }`}
     >
-      <span
-        aria-hidden="true"
-        className={`relative grid size-10 shrink-0 place-items-center rounded-[13px] ${
-          onDark ? "bg-citrus text-on-citrus" : "bg-brand text-citrus"
-        }`}
-      >
-        <span className="absolute left-2.5 top-2.5 size-4 rounded-full border-[1.5px] border-current" />
-        <span className="absolute bottom-2.5 right-2.5 size-4 rounded-full border-[1.5px] border-current" />
-      </span>
+      <Image
+        src="/images/eventsphere-mark.png"
+        alt=""
+        width={40}
+        height={40}
+        className="size-10 shrink-0"
+        unoptimized
+      />
       <span className="text-lg leading-none sm:text-[1.3rem]">EventSphere</span>
     </Link>
   );

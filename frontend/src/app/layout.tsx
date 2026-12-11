@@ -8,6 +8,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "EventSphere",
   description: "Find and book events and event services.",
+  icons: { icon: { url: "/images/eventsphere-mark.png", type: "image/png", sizes: "128x128" } },
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

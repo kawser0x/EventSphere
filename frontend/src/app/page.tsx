@@ -6,6 +6,7 @@ import { eventCategories } from "@/features/events/catalog";
 import { CatalogUnavailable } from "@/features/events/catalog-unavailable";
 import { EventCard } from "@/features/events/event-card";
 import { EventGridLoading } from "@/features/events/event-grid-loading";
+import { HomeBlogSection } from "@/features/home/home-blog-section";
 import { HomeSections } from "@/features/home/home-sections";
 
 async function FeaturedEvents() {
@@ -95,6 +96,7 @@ export default function Home() {
       </section>
 
       <HomeSections />
+      <HomeBlogSection />
     </div>
   );
 }
